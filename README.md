@@ -30,6 +30,8 @@ calls and metrics are identical to the paper.
 - [Quick start](#quick-start)
 - [Reproducing the benchmark](#reproducing-the-benchmark)
 - [Usage](#usage)
+- [Adapting ChimeraBench to your data](#adapting-chimerabench-to-your-data)
+- [Known issues and notes](#known-issues-and-notes)
 - [Input layout](#input-layout)
 - [Layers and outputs](#layers-and-outputs)
 - [Configuration reference](#configuration-reference)
@@ -189,6 +191,75 @@ those of the cutadapt route. See `data/mock4_mock5/README.md`.
 `<out>/<study>/params_used.tsv`. Unknown names and invalid values are rejected before anything runs.
 
 Paths must not contain spaces (mothur cannot handle them).
+
+## Adapting ChimeraBench to your data
+
+The defaults reproduce the benchmark. With other data, review the settings below: most of them depend on how the
+data were generated. Set them per study in the config, or for all studies on the command line. Run
+`--check-only` first; it validates the config and reports the primer check without running DADA2.
+
+### Settings that depend on the data
+
+| What | Config column(s) | How to decide |
+|---|---|---|
+| Primers | `primer_fwd`, `primer_rev` | The PCR primers of your protocol, 5'→3' (IUPAC allowed). |
+| Are the primers in the reads? (Illumina) | `strip_fwd`, `strip_rev` | `--check-only` reports the % of reads starting with each primer. If it is low, the reads start after the primer (e.g. EMP, Kozich et al. 2013): set `0`. Otherwise set the primer length (default). |
+| Primer removal (PacBio) | `remove_primers`, `primer_max_mismatch`, `primer_allow_indels`, `orient` | `yes` for raw CCS/HiFi reads that still contain the primers; `no` if your provider already trimmed them (e.g. PacBio Kinnex). Allow more mismatches (e.g. 5) for older RS II data. |
+| Truncation (Illumina) | `truncF`, `truncR` | From the quality profiles of your run: cut where quality drops, keeping enough overlap to merge (amplicon length + ~20 bp ≤ truncF + truncR). |
+| Merging (Illumina) | `min_overlap`, `max_mismatch` | Defaults 12 and 0; raise `max_mismatch` only for low-quality overlaps. |
+| Read length window | `min_len`, `max_len` | Around the expected amplicon length. Full-length 16S: 1000-1600 (some PacBio sets need up to 1800-1900). |
+| Quality filtering | `max_ee`, `min_q`, `trunc_q`, `max_n` | `max_ee` 2 is standard; 3 for noisier data (e.g. RS II). `min_q` 2-3 for HiFi. |
+| Error model | `error_model` | `loess` for Illumina; `pacbio` (PacBioErrfun) for HiFi/CCS with binned qualities; `noqual` when quality scores are missing or not meaningful (e.g. some reprocessed RS II data). The fitted model is saved as `error_model.rds`; check it with `dada2::plotErrors()`. |
+| Pooling | `pool` | `none` (per sample; fastest), `pseudo` (better detection of rare variants, recommended for PacBio), `true` (slowest). |
+| DADA2 chimera removal | `chimera_method`, `chimera_min_fold` | `consensus`; `chimera_min_fold` 1.5 for Illumina, 3.5 for PacBio (DADA2 recommendations). |
+| Mock reference (truth layer) | `truth_ref` | The 16S/18S sequences of every strain in **your** mock, covering the amplified region, with all rRNA copies of each genome. A reference that lacks a strain makes its reads look like errors or chimeras. |
+| Chimera references | `chimera_ref_aligned`, `chimera_ref_fasta` | SILVA gold (default) is for bacterial 16S. For 18S or other genes, give an aligned and an unaligned reference of that gene. |
+| DECIPHER group size | `decipher_max_group_size` | `-1` (no limit) for 16S; the benchmark used `200` for 18S. |
+| Metrics | `metrics_marker`, `metrics_bin_rule`, `metrics_bins`, `metrics_min_bin_n` | `metrics_marker` = your marker; keep the bin defaults unless a challenge has very few chimeras. |
+| Sequencing technology | `technology` | Free text (e.g. `MiSeq`, `Sequel II`); with 2+ technologies in one run you get the z-tests across technologies. |
+| Demultiplexing | `demultiplex`, `barcode_file`, `barcode_location`, `barcode_rc`, `demux_errors` | Only for multiplexed Illumina runs: barcode sheet, where the barcode is (index read or start of R1), orientation (`auto` tests both) and allowed mismatches. |
+
+### Other things you can change
+
+- **Which layers run:**
+  - DADA2 always runs;
+  - the truth layer runs with `--truth-ref`;
+  - the chimera layer runs with `--chimera` (all tools) or `--chimera-tools denovo|reference|VSEARCH,UCHIME_ref,...`;
+  - the metrics layer runs when truth and chimera layers do (`--metrics no` turns it off).
+- **Data that is not a mock community:** DADA2 and the chimera tools run, but truth and metrics need a known mock
+  reference.
+- **Re-running:** finished studies are skipped. Add `--force` to redo DADA2, or delete a layer's output to redo
+  only that layer, e.g. `<study>/Metrics/` or `chimera_summary.tsv`.
+- **Speed:** `--threads N`; Bellerophon dominates the run time for large samples, so leave it out with
+  `--chimera-tools` if you do not need it.
+- **Tools installed elsewhere:** `--usearch`, `--mothur`, `--microbiomeutil`.
+
+## Known issues and notes
+
+- **mothur's de novo ChimeraSlayer is not fully deterministic.** Re-running `chimera.slayer(reference=self)` on the
+  same input can change the call for a few ASVs (here: 4 of 331 in one mock-4 sample), so CATCh, which uses its
+  output, can change too. All other tools give identical results on re-runs.
+- **"Segmentation fault" lines in the log are harmless.** mothur 1.48.0 crashes while exiting, after it has
+  written its results; the pipeline checks each tool's output, and a tool that really failed is reported as such
+  in `chimera_summary.tsv`.
+- **mock-4 / mock-5 demultiplexing.** The paper used QIIME 2; the pipeline uses cutadapt. Results are close but not
+  identical (see [Reproducing the benchmark](#reproducing-the-benchmark)).
+- **Revio (ZymoBIOMICS Gut).** The settings in `data/pacbio_datasets.tsv` are those recorded by the run behind the
+  paper's results (maxLen 1600, pseudo-pooling). Another parameter table of the benchmark lists maxLen 1800 and no
+  pooling.
+- **VSEARCH version.** The environment has VSEARCH 2.30.6; the benchmark used 2.29.4 and 2.30.0 (the 2.29.4
+  binary is no longer available). On the duckweed data the results are identical.
+- **Pinned versions:**
+  - mothur 1.48.0, the paper's version. With 1.48.5, `chimera.uchime` against a reference fails;
+  - BLAST+ 2.9.0 for the original ChimeraSlayer. conda's `blast-legacy` 2.2.26 changes some calls;
+  - DECIPHER 3.6.0;
+  - for the exact tested environment, install with `./install.sh --locked`.
+- **Platform.** Tested on Linux x86-64 (Ubuntu 20.04 locally, Ubuntu 22.04 on GitHub Actions). macOS and ARM are
+  not tested; the original ChimeraSlayer and CATCh need Linux.
+- **Paths** must not contain spaces; the pipeline stops with a clear message if they do.
+- **PacBio demultiplexing** is not supported; use `lima` or SMRT Link first.
+
+Version history: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Input layout
 
