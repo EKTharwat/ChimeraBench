@@ -32,8 +32,8 @@ truth_study() {
     # mothur names outputs after the fasta, so link the inputs into the sample folder first
     ln -s "$(realpath "$fa")" "$dir/${sn}_prechim.fasta"
     ln -s "$(realpath "$ct")" "$dir/${sn}_prechim.count_table"
-    "$mothur" "#set.logfile(name=$log);set.dir(output=$dir);seq.error(fasta=$dir/${sn}_prechim.fasta, count=$dir/${sn}_prechim.count_table, reference=$ref, aligned=$aln, ignorechimeras=$ign)" \
-      > /dev/null 2>> "$log"
+    ( "$mothur" "#set.logfile(name=$log);set.dir(output=$dir);seq.error(fasta=$dir/${sn}_prechim.fasta, count=$dir/${sn}_prechim.count_table, reference=$ref, aligned=$aln, ignorechimeras=$ign)" \
+      > /dev/null 2>> "$log" ) 2> /dev/null   # subshell: hide bash's notice of mothur's segfault at exit
     rm -f "$dir/${sn}_prechim.fasta" "$dir/${sn}_prechim.count_table"
     missing=""; for f in "${SEQERR_FILES[@]}"; do [[ -s "$dir/${sn}_prechim.error.$f" ]] || missing+=" error.$f"; done
     rate=$(awk -F'\t' '/Overall error rate:/{print $2; exit}' "$log")

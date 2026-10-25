@@ -42,10 +42,14 @@ chim_fasta_ids() { [[ -s "$1" ]] && grep '^>' "$1" | sed 's/^>//; s/[;[:space:]/
 chim_align() { local sn="$1" fa="$2" d="$CHIM_ROOT/Chimera_Alignment/$CHIM_STUDY/$1"
   if [[ ! -s "$d/${sn}_prechim.align" ]]; then
     rm -rf "$d"; mkdir -p "$d"; cp "$fa" "$d/${sn}_prechim.fasta"
-    "$MOTHUR" "#set.logfile(name=$d/${sn}.align.log);set.dir(output=$d);align.seqs(fasta=$d/${sn}_prechim.fasta, reference=$CHIM_ALIGNED, processors=$CHIM_THREADS)" > /dev/null 2>&1
+    mothur_q "#set.logfile(name=$d/${sn}.align.log);set.dir(output=$d);align.seqs(fasta=$d/${sn}_prechim.fasta, reference=$CHIM_ALIGNED, processors=$CHIM_THREADS)" > /dev/null 2>&1
     rm -f "$d/${sn}_prechim.fasta"
   fi
   [[ -s "$d/${sn}_prechim.align" ]] && echo "$d/${sn}_prechim.align"; }
+
+# mothur 1.48.0 segfaults while exiting, after writing its output: run it in a subshell so bash's "Segmentation
+# fault" notice stays out of the logs. Success is judged by each tool's output files, not by mothur's exit status.
+mothur_q() { ( "$MOTHUR" "$@" ) >/dev/null 2>&1; }
 
 # run one tool on one sample in its own folder D; writes D/<sample>.accnos; returns non-zero on failure
 chim_run_tool() {
@@ -57,11 +61,11 @@ chim_run_tool() {
                /^>/{id=substr($1,2); if (id in c) print id}' "$CHIM_SOUT/asv_chimera_mapping.csv" "$b.fasta" > "$D/$sn.accnos"
       echo "DADA2 removeBimeraDenovo (from the DADA2 step): $(wc -l < "$D/$sn.accnos") chimeras" > "$log" ;;
     VSEARCH)
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.vsearch(fasta=$b.fasta, count=$b.count_table, dereplicate=f, processors=$P, vsearch=$VSEARCH)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.vsearch(fasta=$b.fasta, count=$b.count_table, dereplicate=f, processors=$P, vsearch=$VSEARCH)" >/dev/null 2>&1
       cp "$b.denovo.vsearch.accnos" "$D/$sn.accnos" ;;
     UCHIME)  # dereplicate=t for Illumina, f for PacBio (paper)
       local der=t; [[ "$CHIM_PLATFORM" == pacbio ]] && der=f
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, count=$b.count_table, dereplicate=$der, processors=$P)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, count=$b.count_table, dereplicate=$der, processors=$P)" >/dev/null 2>&1
       cp "$b.denovo.uchime.accnos" "$D/$sn.accnos" ;;
     UCHIME3) # size-annotated, abundance-sorted input
       awk -F'\t' 'NR==FNR{if ($1 !~ /^(#|Representative_Sequence)/) ab[$1]=$2; next}
@@ -72,22 +76,22 @@ chim_run_tool() {
         -chimeras "$b.chimeras.fasta" -nonchimeras "$b.nonchimeras.fasta" > "$log" 2>&1
       chim_fasta_ids "$b.chimeras.fasta" > "$D/$sn.accnos" ;;
     Perseus)
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.perseus(fasta=$b.fasta, count=$b.count_table, processors=$P, removechimeras=f)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.perseus(fasta=$b.fasta, count=$b.count_table, processors=$P, removechimeras=f)" >/dev/null 2>&1
       cp "$b.perseus.accnos" "$D/$sn.accnos" ;;
     ChimeraSlayer)  # de novo: reference=self
       al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=5, processors=$P)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=5, processors=$P)" >/dev/null 2>&1
       cp "$b.slayer.accnos" "$D/$sn.accnos" ;;
     Bellerophon)
       al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.bellerophon(fasta=$b.align, filter=f)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.bellerophon(fasta=$b.align, filter=f)" >/dev/null 2>&1
       cp "$b.bellerophon.accnos" "$D/$sn.accnos" ;;
     UCHIME_ref)
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, reference=$CHIM_FASTA, processors=$P)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, reference=$CHIM_FASTA, processors=$P)" >/dev/null 2>&1
       cp "$b.ref.uchime.accnos" "$D/$sn.accnos" ;;
     ChimeraSlayer_ref)
       al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >/dev/null 2>&1
       cp "$b.slayer.accnos" "$D/$sn.accnos" ;;
     CATCh)   # benchmark de novo CATCh: CATCh_denovo.pl _m d on this layer's UCHIME + ChimeraSlayer + Perseus output, WEKA denovo.model
       local C="$PIPE_DIR/third_party/CATCh" R="$D/run_cwd" dn="$CHIM_ROOT/Denovo_Tools_Run" f
@@ -98,7 +102,7 @@ chim_run_tool() {
       mkdir -p "$R"
       ln -sf "$C/CATCh_denovo.pl" "$R/CATCh.pl"; ln -sf "$C/denovo.model" "$R/denovo.model"
       ln -sf "$C/weka.jar" "$R/weka_.jar"; ln -sf "$C/mothur" "$R/mothur"; ln -sf "$C/uchime" "$R/uchime"
-      "$MOTHUR" "#set.logfile(name=$log);set.dir(output=$D);unique.seqs(fasta=$b.fasta, count=$b.count_table, format=name)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);unique.seqs(fasta=$b.fasta, count=$b.count_table, format=name)" >/dev/null 2>&1
       [[ -s "$b.unique.names" ]] || return 1
       ( cd "$R" && TERM="${TERM:-xterm}" perl CATCh.pl _f "$b.unique.fasta" _n "$b.unique.names" _h "$D" _i "$sn" \
           _m d _p "$P" _y "$ys" _z "$zp" _x "$xu" ) >> "$log" 2>&1
@@ -138,7 +142,7 @@ chim_run_tool() {
       sl="$CHIM_ROOT/Reference_Tools_Run/ChimeraSlayer_ref/$CHIM_STUDY/$sn/${sn}_prechim.slayer.chimeras"
       if [[ ! -s "$sl" ]]; then
         al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-        "$MOTHUR" "#set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >> "$log" 2>&1
+        mothur_q "#set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >> "$log" 2>&1
         sl="$b.slayer.chimeras"
       fi
       python3 "$PIPE_DIR/lib/chimera/catch_ref.py" "$b.names" "$D/$sn/Tools_Results/Uchime_Result" \

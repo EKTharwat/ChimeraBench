@@ -1,0 +1,9 @@
+study	sample	overall_error_rate	n_asv	n_chimera
+mock4	HMPMockV1.1.Even1	7.47746e-05	379	304
+mock4	HMPMockV1.1.Even2	5.41468e-05	418	351
+mock4	HMPMockV1.2.Staggered1	0.00054647	441	317
+mock4	HMPMockV1.2.Staggered2	0.000492167	664	495
+mock5	HMPMockV1.1.Even1	7.23082e-05	451	343
+mock5	HMPMockV1.1.Even2	5.4144e-05	490	403
+mock5	HMPMockV1.2.Staggered1	8.57773e-05	333	216
+mock5	HMPMockV1.2.Staggered2	9.53334e-05	497	324

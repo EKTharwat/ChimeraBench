@@ -2,7 +2,7 @@
 # Reproduce the mockrobiota mock-4 / mock-5 (Illumina MiSeq, 16S V4) part of the benchmark:
 # demultiplex (cutadapt) -> DADA2 -> truth (mothur seq.error) -> 19 chimera detection tools -> metrics
 # (per mock + two-stage average of the two mocks in Metrics_All/), then compare with reproduce/expected/mock4_mock5.
-# Needs the raw reads: bash data/mock4_mock5/download_mockrobiota.sh   Takes several hours (Bellerophon).
+# Needs the raw reads: bash data/mock4_mock5/download_mockrobiota.sh   Takes ~8-12 h (mostly Bellerophon).
 #
 #   conda activate chimerabench
 #   bash reproduce/run_mock4_mock5.sh [out_dir] [threads]   # default: reproduce/output_mock4_mock5, 8 threads

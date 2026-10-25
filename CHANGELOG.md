@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 (2026-10-26)
 
-- Expected results of the mock-4 / mock-5 reproduction (pipeline demultiplexing route), in progress.
+- Expected results of the mock-4 / mock-5 reproduction (pipeline demultiplexing route), from a fresh install.
+- `reproduce/compare_expected.py`:
+  - reports differences of up to 3 % of a sample's ASVs in de novo ChimeraSlayer and CATCh as known run-to-run
+    variation;
+  - handles a data set without expected results.
+- mothur's harmless crash notice at exit no longer appears in the terminal or the logs.
+- README: measured run times.
 
 ## 1.0.0 (2026-10-25)
 

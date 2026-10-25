@@ -117,8 +117,8 @@ Two data sets of the paper ship with the repository, each with a config, a run s
 
 | Data set | Platform | Reads | Run | Expected results |
 |---|---|---|---|---|
-| Duckweed (ENA PRJNA1016047, 4 replicates) | PacBio Sequel, full-length 16S | in `data/duckweed/` (123 MB, MD5-checked) | `bash reproduce/run_duckweed.sh` (~45 min) | `reproduce/expected/duckweed/`: identical to the paper |
-| mockrobiota mock-4 + mock-5 (8 replicates) | Illumina MiSeq, 16S V4 | download: `bash data/mock4_mock5/download_mockrobiota.sh` (2.8 GB) | `bash reproduce/run_mock4_mock5.sh` (several hours) | `reproduce/expected/mock4_mock5/` |
+| Duckweed (ENA PRJNA1016047, 4 replicates) | PacBio Sequel, full-length 16S | in `data/duckweed/` (123 MB, MD5-checked) | `bash reproduce/run_duckweed.sh` (~1.5 h with 8-11 threads) | `reproduce/expected/duckweed/`: identical to the paper |
+| mockrobiota mock-4 + mock-5 (8 replicates) | Illumina MiSeq, 16S V4 | download: `bash data/mock4_mock5/download_mockrobiota.sh` (2.8 GB) | `bash reproduce/run_mock4_mock5.sh` (~8-12 h, mostly Bellerophon) | `reproduce/expected/mock4_mock5/` |
 
 Each run script ends by comparing your results, table by table, with the expected ones:
 
@@ -239,9 +239,9 @@ data were generated. Set them per study in the config, or for all studies on the
 - **mothur's de novo ChimeraSlayer is not fully deterministic.** Re-running `chimera.slayer(reference=self)` on the
   same input can change the call for a few ASVs (here: 4 of 331 in one mock-4 sample), so CATCh, which uses its
   output, can change too. All other tools give identical results on re-runs.
-- **"Segmentation fault" lines in the log are harmless.** mothur 1.48.0 crashes while exiting, after it has
-  written its results; the pipeline checks each tool's output, and a tool that really failed is reported as such
-  in `chimera_summary.tsv`.
+- **mothur 1.48.0 crashes while exiting**, after it has written its results. The pipeline hides this notice and
+  judges every tool by its output files; a tool that really failed is reported in `chimera_summary.tsv`. If you
+  run mothur 1.48.0 yourself, "Segmentation fault" at the end of a run is harmless.
 - **mock-4 / mock-5 demultiplexing.** The paper used QIIME 2; the pipeline uses cutadapt. Results are close but not
   identical (see [Reproducing the benchmark](#reproducing-the-benchmark)).
 - **Revio (ZymoBIOMICS Gut).** The settings in `data/pacbio_datasets.tsv` are those recorded by the run behind the
