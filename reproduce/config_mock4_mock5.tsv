@@ -1,0 +1,8 @@
+# ChimeraBench config: mockrobiota mock-4 and mock-5 (Illumina MiSeq, 16S V4, multiplexed raw reads).
+# Download the reads first: bash data/mock4_mock5/download_mockrobiota.sh   Run: reproduce/run_mock4_mock5.sh
+# demultiplex=yes: cutadapt on the index read with the mockrobiota sample sheet (barcode orientation auto-detected).
+# Reads start after the primers, so nothing is stripped (strip_fwd/strip_rev 0); truncLen as in the benchmark
+# (3' ends: mock4 F untruncated / R 140, mock5 F 210 / R 160). truth_ref is relative to data/mock4_mock5/<mock>/.
+study	platform	primer_fwd	primer_rev	strip_fwd	strip_rev	truncF	truncR	max_ee	demultiplex	barcode_file	barcode_location	truth_ref
+mock4	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	0	140	2,2	yes	sample-metadata.tsv	index	../../references/mock4_mock5_reference.fasta
+mock5	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	210	160	2,2	yes	sample-metadata.tsv	index	../../references/mock4_mock5_reference.fasta

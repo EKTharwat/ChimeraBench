@@ -1,0 +1,30 @@
+# outputs / scratch
+_work/
+*.rds
+run_summary.tsv
+.params_*.tsv
+.Rhistory
+__pycache__/
+# never commit real data except the small fixtures in tests/data
+*.fastq
+*.fq
+*.fastq.gz
+!tests/data/**/*.fastq.gz
+!data/duckweed/**/*.fastq.gz
+# downloaded by install.sh
+/refs
+third_party/microbiomeutil-r20110519
+# downloaded raw reads (data/mock4_mock5/download_mockrobiota.sh)
+data/mock4_mock5/*/*.fastq.gz
+# pipeline outputs of the reproduce scripts
+reproduce/output*/
+# downloaded PacBio data sets (data/download_pacbio_ena.sh, PacBio servers)
+data/ATCC/
+data/BEI/
+data/New_Mock/
+data/Revio/
+data/Zymobiomics/
+# mothur temporary / cache files
+*.7mer
+*.8mer
+mothur.*.logfile

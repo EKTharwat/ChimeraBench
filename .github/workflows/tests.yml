@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          auto-activate-base: true
+          activate-environment: ""
+
+      - name: Install (conda env + usearch + mothur 1.48.0 + BLAST+ 2.9.0, no chimera references)
+        shell: bash -el {0}
+        run: ./install.sh --no-chimera-refs
+
+      - name: Test suite (DADA2, demultiplexing, truth, config, statistics)
+        shell: bash -el {0}
+        run: |
+          conda activate chimerabench
+          bash tests/run_tests.sh

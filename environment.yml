@@ -1,0 +1,31 @@
+name: chimerabench
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bash>=4.4
+  - r-base>=4.3
+  - bioconductor-dada2>=1.30
+  - bioconductor-shortread
+  - bioconductor-biostrings
+  - r-ggplot2
+  - cutadapt>=4.4
+  # mothur 1.48.0 (truth + chimera layers) is installed by install.sh from the official release (see there)
+  # chimera layer
+  - vsearch=2.30      # paper: 2.29.4 (binary no longer available) / 2.30.0
+  - bioconductor-decipher=3.6.0   # DECIPHER FindChimeras (as in the paper)
+  - r-rsqlite         # DECIPHER sqlite reference DB (ChimeraFinder.R)
+  - openjdk>=8        # WEKA (CATCh, CATCh_ref)
+  - perl              # CATCh.pl, original ChimeraSlayer
+  # BLAST+ 2.9.0 (original ChimeraSlayer formatdb/megablast) is installed by install.sh from NCBI (see there)
+  - cdbtools          # cdbfasta (original ChimeraSlayer)
+  - unzip
+  - python>=3.9
+  - numpy             # metrics layer
+  - pandas
+  - biopython         # divergence alignments (PairwiseAligner)
+  - openpyxl          # metrics.xlsx
+  - pigz
+  - coreutils
+  - curl
+# usearch is not packaged on conda; install.sh downloads it into the env's bin/.

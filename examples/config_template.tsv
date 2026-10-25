@@ -1,0 +1,26 @@
+# ChimeraBench config: one row per study, TAB-separated. Lines starting with # are ignored.
+# Empty cell or NA = default. Only study, platform, primer_fwd, primer_rev are required;
+# leave out any column you do not need. Full column reference: README.md
+#
+# study            sub-directory name under --input
+# platform         illumina | pacbio
+# primer_fwd/rev   5'->3', IUPAC codes allowed
+# strip_fwd/rev    illumina: bases removed by usearch -fastx_truncate -stripleft (default: primer length; 0 = none)
+# truncF/truncR    illumina: filterAndTrim truncLen (default 0 = no truncation)
+# max_ee           illumina "F,R" (default 2,2) | pacbio one number (default 2)
+# min_len/max_len  length window (pacbio default 1000/1600)
+# demultiplex      yes | no (illumina only). yes -> barcode_file required
+# remove_primers   pacbio: yes = dada2::removePrimers | no = reads already primer-free
+# min_q            filterAndTrim minQ (illumina default 0, pacbio 3)
+# error_model      pacbio (PacBioErrfun) | noqual (noqualErrfun) | loess (loessErrfun, illumina default)
+# learn_nbases     learnErrors nbases (default 1e8)
+# band_size        BAND_SIZE (illumina 16, pacbio 32); omega_a OMEGA_A; homopolymer_gap HOMOPOLYMER_GAP_PENALTY
+# truth_ref        mock reference fasta -> truth layer (mothur seq.error, ignorechimeras=TRUE); relative = inside <input>/<study>/
+# chimera_tools    all | denovo | reference | comma list -> chimera layer (same as --chimera / --chimera-tools)
+# metrics          auto (default: on when truth + chimera layers run) | yes | no; see README "Metrics"
+# Every column can also be overridden on the command line, e.g. --min-q 2 or --set min_q=2
+study	platform	primer_fwd	primer_rev	strip_fwd	strip_rev	truncF	truncR	max_ee	min_len	max_len	pool	demultiplex	barcode_file	barcode_location	remove_primers	min_q	error_model	band_size
+V4_run1	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	NA	NA	240	160	2,2	NA	NA	none	no	NA	NA	NA	NA	NA	NA
+V4_run2_multiplexed	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	240	160	2,2	NA	NA	none	yes	mapping.tsv	index	NA	NA	NA	NA
+fullLength_16S	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	NA	NA	NA	NA	2	1000	1600	pseudo	no	NA	NA	yes	3	pacbio	32
+fullLength_16S_pretrimmed	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	NA	NA	NA	NA	2	1000	1600	none	no	NA	NA	no	3	noqual	32

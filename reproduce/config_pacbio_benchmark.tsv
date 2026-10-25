@@ -1,0 +1,11 @@
+# ChimeraBench config: all PacBio data sets of the benchmark (sources and notes: data/pacbio_datasets.tsv).
+# Put each data set's reads in data/<study>/<sample>/ (duckweed is already there), then e.g.
+#   ./chimerabench --input data --config reproduce/config_pacbio_benchmark.tsv --out results --chimera --studies BEI,duckweed
+# With several studies, Metrics_All/pacbio_16S/ holds the two-stage averages and the z-tests across technologies.
+study	platform	primer_fwd	primer_rev	remove_primers	primer_max_mismatch	primer_allow_indels	orient	min_len	max_len	max_ee	min_q	trunc_q	max_n	rm_phix	error_model	band_size	omega_a	pool	chimera_method	chimera_min_fold	truth_ref	technology
+ATCC	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	no	NA	NA	NA	1000	1900	2	0	2	0	FALSE	pacbio	32	1e-40	none	consensus	3.5	../references/ATCC_MSA1003_reference.fasta	PacBio Sequel II
+BEI	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	yes	5	FALSE	TRUE	1000	1800	3	0	2	0	FALSE	pacbio	32	1e-40	pseudo	consensus	3.5	../references/BEI_reference.fasta	PacBio RS II (P6-C4)
+duckweed	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	yes	2	FALSE	TRUE	1000	1600	2	2	2	0	FALSE	pacbio	32	1e-40	pseudo	consensus	3.5	../references/duckweed_reference.fasta	PacBio Sequel
+New_Mock	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	no	NA	NA	NA	1000	1600	2	0	2	0	FALSE	noqual	32	1e-40	none	consensus	3.5	../references/New_Mock_reference.fasta	PacBio RS II (P6-C4v2)
+Revio	pacbio	AGAGTTTGATCMTGGCTCAG	TACGGYTACCTTGTTACGACTT	no	NA	NA	NA	1000	1600	2	3	2	0	FALSE	pacbio	32	1e-40	pseudo	consensus	3.5	../references/Revio_ZymoGut_reference.fasta	PacBio Revio (Kinnex 16S)
+Zymobiomics	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	yes	2	FALSE	TRUE	1000	1600	2	3	2	0	FALSE	pacbio	32	1e-40	none	consensus	3.5	../references/duckweed_reference.fasta	PacBio Sequel

@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use ChimeraBench, please cite the paper below."
+title: "ChimeraBench: a reproducible pipeline for benchmarking chimera detection on Illumina and PacBio amplicon data"
+version: 1.0.0
+date-released: 2026-10-25
+license: MIT
+repository-code: "https://github.com/Engy922/ChimeraBench"
+keywords:
+  - chimera detection
+  - amplicon sequencing
+  - 16S rRNA
+  - 18S rRNA
+  - DADA2
+  - benchmark
+  - Illumina
+  - PacBio
+authors:
+  - family-names: Tharwat
+    given-names: Engy K.
+  - family-names: Zahran
+    given-names: Dina Y.
+  - family-names: ElHawary
+    given-names: Eyad
+  - family-names: Monsieurs
+    given-names: Pieter
+  - family-names: Mysara
+    given-names: Mohamed
+preferred-citation:
+  type: article
+  title: "Elusive Chimeras: Benchmarking De novo and Reference-Based Approaches on Illumina and PacBio Amplicon Sequencing Data"
+  status: in-preparation
+  notes: "Manuscript to be submitted."
+  authors:
+    - family-names: Tharwat
+      given-names: Engy K.
+    - family-names: Zahran
+      given-names: Dina Y.
+    - family-names: ElHawary
+      given-names: Eyad
+    - family-names: Monsieurs
+      given-names: Pieter
+    - family-names: Mysara
+      given-names: Mohamed
