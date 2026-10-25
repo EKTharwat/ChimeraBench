@@ -2,7 +2,7 @@
 
 **A reproducible pipeline for benchmarking chimera detection on Illumina and PacBio amplicon data.**
 
-[![Tests](https://github.com/Engy922/ChimeraBench/actions/workflows/tests.yml/badge.svg)](https://github.com/Engy922/ChimeraBench/actions/workflows/tests.yml)
+[![Tests](https://github.com/EKTharwat/ChimeraBench/actions/workflows/tests.yml/badge.svg)](https://github.com/EKTharwat/ChimeraBench/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ChimeraBench takes raw 16S/18S rRNA amplicon reads of a mock community, from Illumina paired-end or PacBio
@@ -59,7 +59,7 @@ Requirements: Linux x86-64 (tested on Ubuntu 20.04), [conda](https://github.com/
 micromamba, about 3 GB of disk space, and internet access during installation.
 
 ```bash
-git clone https://github.com/Engy922/ChimeraBench.git
+git clone https://github.com/EKTharwat/ChimeraBench.git
 cd ChimeraBench
 ./install.sh                    # creates the conda environment "chimerabench" (~35 min)
 conda activate chimerabench
