@@ -62,6 +62,11 @@ CONFIG_DEFAULTS <- list(
   metrics_bin_rule = c(illumina = "st42",      pacbio = "st42"),
   metrics_drop_asvs = c(illumina = "NA",       pacbio = "NA"),
   metrics_plots    = c(illumina = "yes",       pacbio = "yes"),
+  diversity        = c(illumina = "auto",      pacbio = "auto"),
+  diversity_db     = c(illumina = "auto",      pacbio = "auto"),
+  diversity_species_id  = c(illumina = "97",   pacbio = "97"),
+  diversity_species_cov = c(illumina = "90",   pacbio = "90"),
+  diversity_contam_id   = c(illumina = "90",   pacbio = "90"),
   technology       = c(illumina = "NA",        pacbio = "NA")
 )
 CHIMERA_TOOLS <- c("DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "Bellerophon", "CATCh",
@@ -188,6 +193,13 @@ validate_config <- function(cfg, input_dir) {
       add(s, "metrics_bins must look like divergence=4,error_rate=5,chimeric_range=5 (m = 5 bins 4+5 merged, q / t = zero-split quartiles / terciles)")
     if (!p[["metrics_bin_rule"]] %in% c("st42", "lineplot")) add(s, "metrics_bin_rule must be st42|lineplot")
     if (!p[["metrics_plots"]] %in% c("yes", "no")) add(s, "metrics_plots must be yes|no")
+    if (!p[["diversity"]] %in% c("auto", "yes", "no")) add(s, "diversity must be auto|yes|no")
+    if (p[["diversity"]] == "yes" && (p[["truth_ref"]] == "NA" || p[["chimera_tools"]] == "NA"))
+      add(s, "diversity=yes needs truth_ref and chimera_tools")
+    for (k in c("diversity_species_id", "diversity_species_cov", "diversity_contam_id")) {
+      v <- suppressWarnings(as.numeric(p[[k]]))
+      if (is.na(v) || v < 50 || v > 100) add(s, paste0(k, " must be a percentage between 50 and 100"))
+    }
     if (p[["metrics_drop_asvs"]] != "NA" && !grepl("^[^:,]+:[^:,]+:[^:,]+(,[^:,]+:[^:,]+:[^:,]+)*$", p[["metrics_drop_asvs"]]))
       add(s, "metrics_drop_asvs must be study:sample:ASV[,study:sample:ASV...]")
     if (row$platform == "illumina" && !p[["error_model"]] %in% c("loess", "noqual"))

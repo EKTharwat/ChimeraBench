@@ -66,6 +66,19 @@ if [[ -f refs/silva.gold.align && -d third_party/microbiomeutil-r20110519/Chimer
   run chimera_all_tools_ok bash -c "[[ \$(awk -F'\t' 'NR>1 && \$6==\"OK\"' '$T/out_pb/pbS/chimera_summary.tsv' | wc -l) == 38 ]]"
   run metrics_tables bash -c "for f in summary per_replicate study_average bin_sensitivity ztest_bins ztest_tools; do
       [[ -f '$T/out_pb/pbS/Metrics/'\$f.tsv ]] || exit 1; done; [[ -s '$T/out_pb/pbS/Metrics/metrics.xlsx' ]]"
+  # diversity layer on the existing output, with a small contaminant database (the fixture reference, SILVA-style)
+  BLASTBIN="${CONDA_PREFIX:-}/opt/blast-2.9.0/bin"
+  if [[ -x "$BLASTBIN/makeblastdb" ]]; then
+    awk '/^>/{n++; print ">X" n; next} {print}' "$T/pb_ref.fasta" > "$T/tinydb.fasta"
+    grep '^>' "$T/tinydb.fasta" | sed 's/^>//' | awk '{print $1 "\tBacteria;Phylum;Class;Order;Family;Genus" NR ";"}' > "$T/tinydb.tax.tsv"
+    "$BLASTBIN/makeblastdb" -in "$T/tinydb.fasta" -dbtype nucl -out "$T/tinydb" >/dev/null
+    run diversity_run bash -c "rm -rf '$T/out_pb/pbS/Diversity' && ./chimerabench --input '$D/pacbio' --config '$T/pb.tsv' --out '$T/out_pb' --threads 4 \
+        --mothur '$MOTHUR' --truth-ref '$T/pb_ref.fasta' --chimera --set 'diversity_db=$T/tinydb' | grep -q '+diversity'"
+    run diversity_tables bash -c "for f in abundance_master asv_classification da_paired_wilcoxon alpha_diversity; do
+        [[ -s '$T/out_pb/pbS/Diversity/'\$f.tsv ]] || exit 1; done; head -1 '$T/out_pb/pbS/Diversity/abundance_master.tsv' | grep -q 'Truth|pbS__sampleA'"
+  else
+    echo "  SKIP  diversity layer test (BLAST+ from ./install.sh not found)"
+  fi
 else
   echo "  SKIP  chimera + metrics tests (run ./install.sh: needs refs/, original ChimeraSlayer, vsearch, mothur)"
 fi
@@ -84,9 +97,13 @@ run missing_study_still_rejected bash -c "! ./chimerabench --input '$D/pacbio' -
 run metrics_bins_rejected bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set metrics_bins=divergence=x 2>&1 | grep -q metrics_bins"
 run metrics_yes_needs_layers bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set metrics=yes 2>&1 | grep -q 'needs truth_ref and chimera_tools'"
 run metrics_bins_accepted Rscript R/config.R validate --config "$T/okpb.tsv" --input "$D/pacbio" --set metrics_bins=divergence=4,error_rate=m
+run diversity_value_rejected bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set diversity=x 2>&1 | grep -q 'diversity must be'"
+run diversity_percent_rejected bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set diversity_species_id=120 2>&1 | grep -q diversity_species_id"
+run diversity_yes_needs_layers bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set diversity=yes 2>&1 | grep -q 'diversity=yes needs'"
 
 echo "== metrics statistics"
 run metrics_stats_unit "${PY:-python3}" tests/test_metrics_stats.py
+run diversity_unit "${PY:-python3}" tests/test_diversity.py
 run metrics_bin_rule_rejected bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set metrics_bin_rule=x 2>&1 | grep -q metrics_bin_rule"
 run metrics_drop_asvs_rejected bash -c "Rscript R/config.R validate --config '$T/okpb.tsv' --input '$D/pacbio' --set metrics_drop_asvs=a:b 2>&1 | grep -q metrics_drop_asvs"
 

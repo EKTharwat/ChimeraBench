@@ -54,11 +54,17 @@ for t in java perl cdbfasta; do command -v $t >/dev/null || optional $t "not on 
 BL="${BLAST_LEGACY_DIR:-${CONDA_PREFIX:-}/opt/blast-2.9.0/legacy}"
 if [[ -x "$BL/megablast" ]]; then report BLAST+ "$("$BL/../bin/blastn" -version 2>/dev/null | head -1 | sed 's/blastn: //') legacy wrappers (original ChimeraSlayer)"
 else optional BLAST+ "2.9.0 legacy wrappers not in $BL (run install.sh)"; fi
+v=$(python3 -c 'import scipy; print(scipy.__version__)' 2>/dev/null)
+if [[ -n "$v" ]]; then report scipy "$v (diversity layer)"; else optional scipy "not importable (diversity layer)"; fi
+v=$(Rscript -e "cat(tryCatch(as.character(packageVersion('vegan')), error=function(e) ''))" 2>/dev/null)
+if [[ -n "$v" ]]; then report vegan "$v (diversity layer)"; else optional vegan "R package not installed (diversity layer)"; fi
 command -v java >/dev/null && report java "$(java -version 2>&1 | head -1)"
 for f in refs/silva.gold.align refs/silva.gold.degapped.fasta third_party/microbiomeutil-r20110519/ChimeraSlayer/ChimeraSlayer.pl \
          third_party/CATCh/CATCh.pl third_party/CATCh/CATCh_denovo.pl third_party/CATCh/silva_gold_ref.sqlite; do
   [[ -s "$HERE/$f" ]] || optional "$(basename "$f")" "$HERE/$f not found (run ./install.sh; chimera layer)"
 done
+for db in prok euk; do [[ -s "$HERE/refs/silva_138.2_$db.nsq" || -s "$HERE/refs/silva_138.2_$db.00.nsq" ]] && \
+  report "SILVA 138.2 $db" "contaminant database (diversity layer, refs/)"; done
 [[ -s "$HERE/refs/silva.gold.align" ]] && report "SILVA gold" "$(grep -c '^>' "$HERE/refs/silva.gold.degapped.fasta" 2>/dev/null) sequences (refs/)"
 
 if [[ $ok == 1 ]]; then echo "All dependencies OK"; else echo "Some dependencies are missing"; exit 1; fi

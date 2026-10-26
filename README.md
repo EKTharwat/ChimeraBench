@@ -52,6 +52,8 @@ flowchart LR
   D --> F[Chimera layer<br/>8 de novo + 11 reference tools]
   E --> G[Metrics<br/>Sens / Spec / Acc / Prec / F1<br/>challenge strata, z-tests, plots]
   F --> G
+  E --> H[Diversity<br/>community left by each tool<br/>vs the truth]
+  F --> H
 ```
 
 Each layer can run on its own. If a study's DADA2 output already exists, only the requested later layers run.
@@ -59,14 +61,15 @@ Each layer can run on its own. If a study's DADA2 output already exists, only th
 ## Installation
 
 Requirements: Linux x86-64 (tested on Ubuntu 20.04), [conda](https://github.com/conda-forge/miniforge), mamba or
-micromamba, about 3 GB of disk space, and internet access during installation.
+micromamba, about 4.5 GB of disk space (1 GB of it for the diversity layer's SILVA databases), and internet access during
+installation.
 
 ```bash
 git clone https://github.com/EKTharwat/ChimeraBench.git
 cd ChimeraBench
 ./install.sh                    # creates the conda environment "chimerabench" (~35 min)
 conda activate chimerabench
-bash tests/run_tests.sh         # optional, ~4 min: 33 tests on the bundled data
+bash tests/run_tests.sh         # optional, ~5 min: 39 tests on the bundled data
 ```
 
 `install.sh` builds everything without root:
@@ -78,6 +81,7 @@ bash tests/run_tests.sh         # optional, ~4 min: 33 tests on the bundled data
 | mothur 1.48.0, official release package (not conda): the benchmark's exact binary, checked by MD5 | [mothur releases](https://github.com/mothur/mothur/releases/tag/v1.48.0) | truth, mothur-based tools |
 | NCBI BLAST+ 2.9.0 (`legacy_blast.pl` wrappers) | [NCBI](https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.9.0/) | original ChimeraSlayer |
 | SILVA gold reference (mothur `silva.gold.bacteria`) | [mothur wiki](https://mothur.s3.us-east-2.amazonaws.com/wiki/silva.gold.bacteria.zip) → `refs/` | reference-based tools |
+| SILVA 138.2 SSU Ref NR99 (~200 MB), split into prokaryote and eukaryote BLAST databases | [SILVA](https://www.arb-silva.de/no_cache/download/archive/release_138.2/Exports/) → `refs/silva_138.2_{prok,euk}` | diversity layer (contaminants) |
 | microbiomeutil r20110519 (original ChimeraSlayer) | [SourceForge](https://sourceforge.net/projects/microbiomeutil/) → `third_party/` | ChimeraSlayer_orig |
 | CATCh, WEKA, models, DECIPHER reference | bundled in `third_party/CATCh/` | CATCh, CATCh_ref, DECIPHER |
 
@@ -91,7 +95,8 @@ mothur 1.48.0, vsearch 2.30.6, DECIPHER 3.6.0, BLAST+ 2.9.0, Python 3.13, Ubuntu
 `environment.lock.yml` lists every conda package of that environment with its exact version.
 
 Installer options: `--name ENV` or `--prefix PATH` (where the environment goes), `--usearch PATH` (use an existing
-usearch), `--no-chimera-refs` (skip SILVA gold and the original ChimeraSlayer: DADA2 and truth layers only).
+usearch), `--no-chimera-refs` (skip SILVA gold and the original ChimeraSlayer: DADA2 and truth layers only),
+`--no-diversity-db` (skip the SILVA 138.2 contaminant databases: no diversity layer).
 
 ## Quick start
 
@@ -382,6 +387,49 @@ Runs automatically when a study has both truth and chimera calls.
 <out>/Metrics_All/<platform>_<marker>/      run-level tables (2+ studies)
 ```
 
+### 5. Diversity
+
+Runs automatically when a study has the truth and chimera layers (`diversity = no` turns it off). It shows the
+community each tool leaves behind, compared with the truth, as in the benchmark (Additional File 6):
+
+- **Per sample:**
+  - every ASV is BLASTed against the mock reference (`truth_ref`). A best hit with ≥ `diversity_species_id` (97) %
+    identity over ≥ `diversity_species_cov` (90) % of the ASV makes it that **mock species**. The species name comes
+    from the reference header (`Genus_species...`, or the `Genus_species` field of `|`-separated headers); other
+    headers are used as they are.
+  - **Contaminant:** not a mock species, best SILVA hit ≥ `diversity_contam_id` (90) % identity, and the SILVA genus is
+    not a genus of the mock. Mock genera come from the reference names and from the SILVA hits of the reference
+    sequences. The database is SILVA 138.2 prokaryotes for 16S and eukaryotes for 18S (`metrics_marker`), or any
+    BLAST database given in `diversity_db`, with a `<db>.tax.tsv` (ID, SILVA-style taxonomy).
+  - **Truth artifact:** neither a truth chimera, nor a contaminant, nor a mock species.
+  - Contaminants and truth artifacts are removed for every caller.
+- **Per caller** (the truth and every tool): the ASVs it does not call chimeric are summed per mock species. Any other
+  kept ASV (a missed chimera, a tool artifact) gets its own row `<study>:<ASV>`.
+- **Statistics:**
+  - differential abundance of each tool vs the truth: relative abundance per species over the samples, paired
+    Wilcoxon signed-rank test, log2 fold change, BH within each tool;
+  - alpha diversity (Shannon, Chao1; vegan) with a paired Wilcoxon test against the truth (3+ samples);
+  - beta diversity (Bray-Curtis, Jaccard, Canberra) as PCoA, separately for the de novo and reference panels.
+- **Sample names:** samples are always named `<study>__<sample>`, so names never clash when studies are pooled.
+- **Run level:** studies of the same platform and marker are pooled in `<out>/Diversity_All/<platform>_<marker>/`, as
+  the benchmark pooled mock-4 and mock-5.
+- **Check against the paper** (mock-4 + mock-5, pipeline run on the paper's inputs, run level): the mock-species abundance of
+  every caller equals the benchmark's Additional File 6 in 158 of 160 caller x sample columns; the other 2 differ by 3 of
+  690,000 reads, from de novo ChimeraSlayer's run-to-run variation (and CATCh, which uses it). Differential abundance:
+  376 of 378 tests identical, 104 significant in both; Chao1 identical, Shannon within 5e-6. The paired Wilcoxon test
+  uses the method choice of scipy <= 1.12 (exact without zero differences, else the normal approximation), so results
+  do not depend on the scipy version. Contaminants are called with SILVA here, not with NCBI RefSeq as in the paper; this
+  changes only which non-species ASVs are removed, not the species abundances.
+
+```
+<out>/<study>/Diversity/abundance_master.tsv     rows: mock species + artifact ASVs; columns: <caller>|<study>__<sample>
+                        asv_classification.tsv   every ASV: chimera / species / contaminant / truth_artifact, abundance
+                        da_paired_wilcoxon.tsv   (+ _significant.tsv) tool x species: mean relative abundance, log2FC, W, p, padj
+                        alpha_diversity.tsv, alpha_paired_wilcoxon.tsv, beta_<index>_<panel>_pcoa.tsv
+                        plots/alpha_*.{svg,pdf}, plots/beta_*.{svg,pdf}
+<out>/Diversity_All/<platform>_<marker>/         the same, pooled over the studies (2+ studies)
+```
+
 ## Configuration reference
 
 An empty cell or `NA` means the default; `#` lines are comments; unknown columns are an error.
@@ -422,7 +470,12 @@ An empty cell or `NA` means the default; `#` lines are comments; unknown columns
 | `metrics_bins` | both | NA | Bin counts, e.g. `divergence=4,error_rate=5,chimeric_range=5` (`m`: 5 bins with the last two merged; `q` / `t`: zero-split quartiles / terciles) |
 | `metrics_min_bin_n` | both | 10 | Merge `st42` bins with fewer chimeras |
 | `metrics_drop_asvs` | both | NA | Outliers left out of the bins: `study:sample:ASV,...` |
-| `metrics_plots` | both | `yes` | Line plots |
+| `metrics_plots` | both | `yes` | Line plots (and the diversity plots) |
+| `diversity` | both | `auto` | Diversity layer: `auto` (on with the truth and chimera layers), `yes`, `no` |
+| `diversity_db` | both | `auto` | Contaminant BLAST database prefix (`auto`: `refs/silva_138.2_prok` for 16S, `refs/silva_138.2_euk` for 18S) |
+| `diversity_species_id` | both | 97 | Minimum % identity of an ASV to a mock reference sequence to count as that species |
+| `diversity_species_cov` | both | 90 | Minimum % query cover for a mock species |
+| `diversity_contam_id` | both | 90 | Minimum % identity of the SILVA hit for a contaminant |
 | `technology` | both | NA | Sequencing technology (z-tests across technologies) |
 
 Defaults shown as `a / b` are Illumina / PacBio.
@@ -434,12 +487,12 @@ conda activate chimerabench
 bash tests/run_tests.sh
 ```
 
-The 33 tests cover:
+The 39 tests cover:
 - unit tests of config parsing, the mothur writers, the primer check and the statistics;
 - end-to-end runs on small bundled data: a mock-4 Illumina subset, raw EMP files (demultiplexing), and synthetic
   PacBio reads that must give exactly 4 ASVs with known abundances;
 - the truth layer;
-- all 19 chimera tools and the metrics layer;
+- all 19 chimera tools, the metrics layer and the diversity layer (with unit tests of its classification and statistics);
 - input validation, e.g. invalid values and paths with spaces;
 - consistency checks of every output: fasta / count table IDs, read totals, combined files.
 
@@ -451,7 +504,8 @@ GitHub Actions runs the DADA2 and configuration tests on every push.
 chimerabench, dada2_preprocess.sh   main command (chimerabench is a link to dada2_preprocess.sh)
 install.sh, environment.yml, environment.lock.yml, check_deps.sh
 R/                 DADA2, config, mothur export, primer check
-lib/               demultiplexing, truth, chimera tools, metrics (Python), plots (R)
+lib/               demultiplexing, truth, chimera tools, metrics and diversity (Python), plots and alpha / beta diversity (R),
+                   SILVA contaminant database builder
 third_party/CATCh/ bundled CATCh, WEKA, models, DECIPHER reference (GPL, see below)
 data/              Duckweed reads, mock-4/5 download script and sample sheets, mock references
 reproduce/         configs, run scripts and expected results of the benchmark data sets

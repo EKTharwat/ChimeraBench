@@ -7,19 +7,22 @@
 #   ./install.sh --usearch /path/to/usearch   # use an existing usearch instead of downloading
 #
 #   ./install.sh --no-chimera-refs  # skip the chimera-layer downloads (SILVA gold, original ChimeraSlayer)
+#   ./install.sh --no-diversity-db  # skip the diversity-layer contaminant databases (SILVA 138.2 NR99, ~200 MB)
 #   ./install.sh --locked           # exact package versions of the tested environment (environment.lock.yml)
 #
 # Steps: conda/mamba env from environment.yml -> usearch binary into <env>/bin -> mothur 1.48.0 into <env>/opt
 #        -> chimera layer: SILVA gold (mothur) into refs/, microbiomeutil (original ChimeraSlayer) into third_party/
+#        -> diversity layer: SILVA 138.2 NR99 BLAST databases (prokaryotes, eukaryotes) into refs/
 #        -> check_deps.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NAME="chimerabench"; PREFIX=""; USEARCH_SRC=""; CHIM_REFS=1; ENVFILE="environment.yml"
+NAME="chimerabench"; PREFIX=""; USEARCH_SRC=""; CHIM_REFS=1; DIV_DB=1; ENVFILE="environment.yml"
 while [[ $# -gt 0 ]]; do case "$1" in
   --name) NAME="$2"; shift 2;; --prefix) PREFIX="$2"; shift 2;; --usearch) USEARCH_SRC="$2"; shift 2;;
   --no-chimera-refs) CHIM_REFS=0; shift;;
+  --no-diversity-db) DIV_DB=0; shift;;
   --locked) ENVFILE="environment.lock.yml"; shift;;
-  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
   *) echo "unknown option: $1" >&2; exit 2;; esac; done
 
 # ---- 1. package manager (first one that actually runs) ----
@@ -155,6 +158,16 @@ if [[ $CHIM_REFS == 1 ]]; then
     tar -xzf "$HERE/third_party/mbu.tgz" -C "$HERE/third_party" && rm -f "$HERE/third_party/mbu.tgz"
   fi
   chmod +x "$HERE/third_party/CATCh/mothur" "$HERE/third_party/CATCh/uchime" 2>/dev/null || true
+fi
+
+# ---- 2c. diversity layer contaminant databases (needs BLAST+ from step 2b) ----
+if [[ $DIV_DB == 1 ]]; then
+  if [[ -x "${BOPT:-}/bin/makeblastdb" ]]; then
+    echo "[2c] diversity layer: SILVA 138.2 NR99 contaminant databases"
+    bash "$HERE/lib/build_silva_db.sh" "$HERE/refs" "$BOPT/bin/makeblastdb"
+  else
+    echo "      NOTE: diversity databases need BLAST+ (installed with the chimera references); skipped"
+  fi
 fi
 
 # ---- 3. verify ----

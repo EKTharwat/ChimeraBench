@@ -9,6 +9,7 @@ dependencies:
   - bioconductor-shortread
   - bioconductor-biostrings
   - r-ggplot2
+  - r-vegan           # diversity layer (alpha / beta diversity)
   - cutadapt>=4.4
   # mothur 1.48.0 (truth + chimera layers) is installed by install.sh from the official release (see there)
   # chimera layer
@@ -25,6 +26,7 @@ dependencies:
   - pandas
   - biopython         # divergence alignments (PairwiseAligner)
   - openpyxl          # metrics.xlsx
+  - scipy             # diversity layer (paired Wilcoxon)
   - pigz
   - coreutils
   - curl

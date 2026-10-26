@@ -27,6 +27,14 @@ source "$PIPE_DIR/lib/chimera.sh"
 METRICS_PY="$PIPE_DIR/lib/metrics.py"
 # metrics layer for one study: on when metrics != no and both truth and chimera layers are set
 metrics_on() { [[ $(pget "$1" metrics) != no && $(pget "$1" truth_ref) != NA && $(pget "$1" chimera_tools) != NA ]]; }
+DIVERSITY_PY="$PIPE_DIR/lib/diversity.py"
+# diversity layer for one study: on when diversity != no and both truth and chimera layers are set
+diversity_on() { [[ $(pget "$1" diversity) != no && $(pget "$1" truth_ref) != NA && $(pget "$1" chimera_tools) != NA ]]; }
+# contaminant database: diversity_db, or (auto) SILVA 138.2 prokaryotes for 16S, eukaryotes for 18S (./install.sh)
+diversity_db() { local db; db=$(pget "$1" diversity_db)
+  if [[ $db == auto ]]; then [[ $(pget "$1" metrics_marker) == 18S ]] && db="$PIPE_DIR/refs/silva_138.2_euk" \
+    || db="$PIPE_DIR/refs/silva_138.2_prok"; fi
+  echo "$db"; }
 
 usage() { cat <<EOF
 ChimeraBench $VERSION
@@ -170,6 +178,15 @@ run_metrics() { local s="$1" params="$OUT/$1/params_used.tsv" a
   metrics_on "$params" || return 0
   mapfile -t a < <(metrics_args "$params")
   python3 "$METRICS_PY" study --study-dir "$OUT/$s" --ref "$(truth_ref_path "$params" "$s")" "${a[@]}"; }
+diversity_args() {
+  printf '%s\n' --species-id "$(pget "$1" diversity_species_id)" --species-cov "$(pget "$1" diversity_species_cov)" \
+    --contam-id "$(pget "$1" diversity_contam_id)" --plots "$(pget "$1" metrics_plots)" --threads "$THREADS"; }
+run_diversity() { local s="$1" params="$OUT/$1/params_used.tsv" a db
+  diversity_on "$params" || return 0
+  db=$(diversity_db "$params")
+  [[ -s "$db.nsq" || -s "$db.00.nsq" ]] || { echo "WARNING: [$s] diversity layer skipped: no BLAST database $db (run ./install.sh, or set diversity_db)" >&2; return 0; }
+  mapfile -t a < <(diversity_args "$params")
+  python3 "$DIVERSITY_PY" study --study-dir "$OUT/$s" --ref "$(truth_ref_path "$params" "$s")" --db "$db" "${a[@]}"; }
 
 count_reads() { echo $(( $(dc "$1" | wc -l) / 4 )); }
 
@@ -286,6 +303,8 @@ run_study() {
   run_chimera "$s" || return 1
   # 7. metrics, when both truth and chimera layers ran
   run_metrics "$s" || return 1
+  # 8. diversity (community left by each tool vs the truth), when both truth and chimera layers ran
+  run_diversity "$s" || return 1
   echo "=== [$s] finished $(date '+%F %T') ==="
 }
 
@@ -321,6 +340,14 @@ for s in "${RUN_STUDIES[@]}"; do
         status="$status+metrics"; else status=metrics_failed; n_fail=$((n_fail + 1)); fi
       wait
     fi
+    # diversity on the existing output, if requested and not done yet
+    if diversity_on "$OUT/.params_$s.tsv" && [[ $status != *failed && ! -f "$sout/Diversity/abundance_master.tsv" ]]; then
+      cp "$OUT/.params_$s.tsv" "$sout/params_used.tsv"
+      echo "[$s] running diversity layer on existing output ... (log: $sout/diversity.log)"
+      if run_diversity "$s" > >(tee "$sout/diversity.log" | grep -E '^(--|WARNING)') 2> >(tee -a "$sout/diversity.log" >&2); then
+        status="$status+diversity"; else status=diversity_failed; n_fail=$((n_fail + 1)); fi
+      wait
+    fi
     printf '%s\t%s\t%s\t%s\n' "$s" "$status" "$(($(wc -l < "$sout/read_tracking.csv") - 1))" "$sout/dada2.log" >> "$SUMMARY"; continue
   fi
   [[ $FORCE == 1 && -f "$sout/read_tracking.csv" ]] && rm -rf "$sout"
@@ -330,7 +357,7 @@ for s in "${RUN_STUDIES[@]}"; do
     status=ok; [[ $CHECK_ONLY == 1 ]] && status=checked
   else status=failed; n_fail=$((n_fail + 1)); echo "[$s] FAILED - see $sout/dada2.log" >&2; fi
   wait
-  n=0; for d_ in "$sout"/*/; do case "$(basename "$d_")" in _work|demultiplexed|Truth|chimera_calls|Metrics) ;; *) [[ -d "$d_" ]] && n=$((n + 1)) ;; esac; done
+  n=0; for d_ in "$sout"/*/; do case "$(basename "$d_")" in _work|demultiplexed|Truth|chimera_calls|Metrics|Diversity) ;; *) [[ -d "$d_" ]] && n=$((n + 1)) ;; esac; done
   printf '%s\t%s\t%s\t%s\n' "$s" "$status" "$n" "$sout/dada2.log" >> "$SUMMARY"
 done
 # run-level metrics: two-stage average (replicate -> study -> mean of studies) over the studies of each
@@ -352,6 +379,20 @@ for g in "${!MGROUP[@]}"; do
   python3 "$METRICS_PY" run --out-dir "$OUT/Metrics_All/$g" --studies "${dirs[@]}" --refs "${refs[@]}" \
     --technologies "${techs[@]}" "${a[@]}" \
     > "$OUT/Metrics_All/$g.log" 2>&1 || { echo "WARNING: run-level metrics failed for $g - see $OUT/Metrics_All/$g.log" >&2; }
+done
+# run-level diversity: pool the samples of the studies of each platform + marker (as the benchmark pooled mock-4/5)
+declare -A DGROUP=()
+for s in "${RUN_STUDIES[@]}"; do
+  p="$OUT/.params_$s.tsv"; [[ -f "$p" ]] || p="$OUT/$s/params_used.tsv"
+  [[ -f "$OUT/$s/Diversity/abundance_master.tsv" && -f "$p" ]] && diversity_on "$p" || continue
+  DGROUP["$(pget "$p" platform)_$(pget "$p" metrics_marker)"]+="$OUT/$s "
+done
+for g in "${!DGROUP[@]}"; do
+  read -ra ds <<< "${DGROUP[$g]}"; [[ ${#ds[@]} -ge 2 ]] || continue
+  echo "[$g] run-level diversity over ${#ds[@]} studies"
+  mkdir -p "$OUT/Diversity_All"
+  python3 "$DIVERSITY_PY" run --out-dir "$OUT/Diversity_All/$g" --studies "${ds[@]}" \
+    > "$OUT/Diversity_All/$g.log" 2>&1 || { echo "WARNING: run-level diversity failed for $g - see $OUT/Diversity_All/$g.log" >&2; }
 done
 rm -f "$OUT"/.params_*.tsv
 echo; column -t -s $'\t' "$SUMMARY"

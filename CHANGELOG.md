@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Diversity layer (`lib/diversity.py`, `lib/diversity.R`): the community each tool leaves behind compared with the
+  truth: mock-species abundance per caller, contaminants against SILVA 138.2 (prokaryotes for 16S, eukaryotes for
+  18S), paired Wilcoxon differential abundance, alpha and beta diversity; per study and pooled per platform + marker.
+  `install.sh` builds the SILVA databases (`--no-diversity-db` skips them); new dependencies `scipy`, `r-vegan`.
 - The PacBio Zymobiomics data set (Callahan et al. 2019, SRR9089357) is removed from the data-set table,
   the ENA download script and the PacBio reproduction config: it is not part of the benchmark results.
 
