@@ -2,7 +2,7 @@
 # Download the ENA-hosted PacBio data sets of the benchmark into data/<study>/<run>/<run>.fastq.gz
 # (the layout reproduce/config_pacbio_benchmark.tsv expects). Sources and settings: data/pacbio_datasets.tsv
 #
-#   bash data/download_pacbio_ena.sh BEI New_Mock Zymobiomics     # any subset; default: all three
+#   bash data/download_pacbio_ena.sh BEI New_Mock     # any subset; default: both
 #
 # ATCC (PacBio DevNet) and Revio (PacBio Kinnex) are not on ENA: see their data_url in data/pacbio_datasets.tsv.
 # duckweed is already in data/duckweed/.
@@ -11,11 +11,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 declare -A RUNS=(
   [BEI]="SRR5593310 SRR5593311 SRR5593312 SRR5593313 SRR5593314 SRR5593315 SRR5593316 SRR5593317 SRR5593319 SRR5593320 SRR5593332 SRR5593333 SRR5593334 SRR5593335 SRR5593336 SRR5593337"
   [New_Mock]="SRR10013610 SRR10013611 SRR10013612 SRR10013613"
-  [Zymobiomics]="SRR9089357"
 )
-STUDIES=("$@"); [[ ${#STUDIES[@]} -gt 0 ]] || STUDIES=(BEI New_Mock Zymobiomics)
+STUDIES=("$@"); [[ ${#STUDIES[@]} -gt 0 ]] || STUDIES=(BEI New_Mock)
 for st in "${STUDIES[@]}"; do
-  [[ -n "${RUNS[$st]:-}" ]] || { echo "unknown study: $st (BEI | New_Mock | Zymobiomics)" >&2; exit 2; }
+  [[ -n "${RUNS[$st]:-}" ]] || { echo "unknown study: $st (BEI | New_Mock)" >&2; exit 2; }
   for r in ${RUNS[$st]}; do
     d="$HERE/$st/$r"; f="$d/$r.fastq.gz"; mkdir -p "$d"
     # ENA file report: URL and MD5 of the run's fastq

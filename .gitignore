@@ -23,7 +23,6 @@ data/ATCC/
 data/BEI/
 data/New_Mock/
 data/Revio/
-data/Zymobiomics/
 # mothur temporary / cache files
 *.7mer
 *.8mer

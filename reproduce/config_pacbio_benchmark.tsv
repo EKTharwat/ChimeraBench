@@ -8,4 +8,3 @@ BEI	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	yes	5	FALSE	TRUE	1000	1800	3
 duckweed	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	yes	2	FALSE	TRUE	1000	1600	2	2	2	0	FALSE	pacbio	32	1e-40	pseudo	consensus	3.5	../references/duckweed_reference.fasta	PacBio Sequel
 New_Mock	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	no	NA	NA	NA	1000	1600	2	0	2	0	FALSE	noqual	32	1e-40	none	consensus	3.5	../references/New_Mock_reference.fasta	PacBio RS II (P6-C4v2)
 Revio	pacbio	AGAGTTTGATCMTGGCTCAG	TACGGYTACCTTGTTACGACTT	no	NA	NA	NA	1000	1600	2	3	2	0	FALSE	pacbio	32	1e-40	pseudo	consensus	3.5	../references/Revio_ZymoGut_reference.fasta	PacBio Revio (Kinnex 16S)
-Zymobiomics	pacbio	AGRGTTYGATYMTGGCTCAG	RGYTACCTTGTTACGACTT	yes	2	FALSE	TRUE	1000	1600	2	3	2	0	FALSE	pacbio	32	1e-40	none	consensus	3.5	../references/duckweed_reference.fasta	PacBio Sequel

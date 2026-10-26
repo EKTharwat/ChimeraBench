@@ -134,7 +134,7 @@ ALL IDENTICAL to the expected results
 
 ### All PacBio data sets of the benchmark
 
-[`data/pacbio_datasets.tsv`](data/pacbio_datasets.tsv) lists the six PacBio mock data sets of the paper:
+[`data/pacbio_datasets.tsv`](data/pacbio_datasets.tsv) lists the five PacBio mock data sets of the paper:
 
 | Data set | Community, platform | Samples | Source | Publication |
 |---|---|---|---|---|
@@ -143,13 +143,12 @@ ALL IDENTICAL to the expected results
 | duckweed | ZymoBIOMICS-based mock, PacBio Sequel | 4 | PRJNA1016047 (in `data/duckweed/`) | Bunyoo et al. 2026, *PeerJ* 14:e20648 |
 | New_Mock | Mock36, PacBio RS II | 4 | PRJNA552603 | Johnson et al. 2019, *Nat Commun* 10:5029 |
 | Revio | ZymoBIOMICS Gut D6331, PacBio Revio (Kinnex) | 8 | [PacBio Kinnex 16S](https://downloads.pacbcloud.com/public/dataset/Kinnex-16S/) | PacBio public data set |
-| Zymobiomics | ZymoBIOMICS standard, PacBio Sequel | 1 | PRJNA521754 | Callahan et al. 2019, *Nucleic Acids Res* 47:e103 |
 
 For each data set the table gives the accession, run list, download link, publication with DOI, the state of
 the reads, and every DADA2 setting the benchmark used. These settings are primer removal, length window, maxEE,
 minQ, error model (`PacBioErrfun` or `noqualErrfun`), pooling (none or pseudo) and chimera settings.
 [`reproduce/config_pacbio_benchmark.tsv`](reproduce/config_pacbio_benchmark.tsv) is the same in runnable form.
-`bash data/download_pacbio_ena.sh` downloads the ENA-hosted sets (BEI, New_Mock, Zymobiomics) with MD5 checks;
+`bash data/download_pacbio_ena.sh` downloads the ENA-hosted sets (BEI, New_Mock) with MD5 checks;
 ATCC and Revio come from PacBio's servers (links above). The mock references of all data sets are in
 `data/references/`.
 

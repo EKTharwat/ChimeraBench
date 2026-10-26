@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The PacBio Zymobiomics data set (Callahan et al. 2019, SRR9089357) is removed from the data-set table,
+  the ENA download script and the PacBio reproduction config: it is not part of the benchmark results.
+
 ## 1.0.1 (2026-10-26)
 
 - Expected results of the mock-4 / mock-5 reproduction (pipeline demultiplexing route), from a fresh install.
