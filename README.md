@@ -4,6 +4,7 @@
 
 [![Tests](https://github.com/EKTharwat/ChimeraBench/actions/workflows/tests.yml/badge.svg)](https://github.com/EKTharwat/ChimeraBench/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23653664.svg)](https://doi.org/10.5281/zenodo.23653664)
 
 ChimeraBench takes raw 16S/18S rRNA amplicon reads of a mock community, from Illumina paired-end or PacBio
 sequencing, and runs the complete benchmark of the paper below in one command:
@@ -465,6 +466,14 @@ If you use ChimeraBench, please cite:
 
 > Tharwat EK, Zahran DY, ElHawary E, Monsieurs P, Mysara M. Elusive Chimeras: Benchmarking De novo and
 > Reference-Based Approaches on Illumina and PacBio Amplicon Sequencing Data. *Manuscript to be submitted.*
+
+and the software archive:
+
+> Tharwat EK, Zahran DY, ElHawary E, Monsieurs P, Mysara M. ChimeraBench: a reproducible pipeline for benchmarking
+> chimera detection on Illumina and PacBio amplicon data (v1.0.1). Zenodo. https://doi.org/10.5281/zenodo.23653664
+
+The DOI above is for version 1.0.1, the version used in the paper. The DOI for all versions, which always resolves
+to the latest release, is [10.5281/zenodo.23653663](https://doi.org/10.5281/zenodo.23653663).
 
 Please also cite the tools you use: DADA2, mothur, VSEARCH, USEARCH/UCHIME, ChimeraSlayer, Perseus, Bellerophon,
 CATCh, DECIPHER, cutadapt and SILVA. Machine-readable citation: [`CITATION.cff`](CITATION.cff).
