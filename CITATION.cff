@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use ChimeraBench, please cite the paper below."
 title: "ChimeraBench: a reproducible pipeline for benchmarking chimera detection on Illumina and PacBio amplicon data"
-version: 1.0.1
-date-released: 2026-10-26
+version: 1.0.2
+date-released: 2026-11-03
 license: MIT
 repository-code: "https://github.com/EKTharwat/ChimeraBench"
 keywords:

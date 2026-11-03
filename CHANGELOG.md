@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.2 (2026-11-03)
 
 - Diversity layer (`lib/diversity.py`, `lib/diversity.R`): the community each tool leaves behind compared with the
   truth: mock-species abundance per caller, contaminants against SILVA 138.2 (prokaryotes for 16S, eukaryotes for
