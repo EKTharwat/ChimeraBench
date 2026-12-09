@@ -32,5 +32,5 @@ jobs:
         shell: bash -el {0}
         run: |
           conda activate chimerabench
-          python -m pip install --quiet statsmodels
+          python -m pip install --quiet statsmodels scipy==1.17.1   # published tables were made with scipy 1.17.1
           bash revision/tests/run_reproducibility.sh python
