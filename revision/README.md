@@ -38,10 +38,10 @@ Reruns, in a temporary root, the Friedman / paired Wilcoxon analysis (`S65`, Add
 computational-cost summary (`29b_cost_summary.py`, `S75_build_AF06_cost.py`, Additional file 6) from `test_data/input`,
 and compares every table with `test_data/expected` (tolerance 1e-9). Result on the authors' machine: 7/7 checks passed.
 
-The published tables were made with Python 3, scipy 1.17.1, pandas 2.3.1, numpy 2.4.6 and statsmodels 0.15.0. scipy 1.18
-changes how `wilcoxon` handles tied differences: W changes by up to 17.5 and p by up to 0.035 in 223 of 2,470 paired tests
-(replicate blocks; 11 of 2,470 with study blocks), with no change in which comparisons are significant (BH q < 0.05).
-Use scipy 1.17.1 for an exact match (`pip install scipy==1.17.1`).
+The published tables were made with pandas 2.3.1, numpy 2.4.6, scipy 1.17.1 and statsmodels 0.15.0; the CI test installs
+exactly these (`pip install pandas==2.3.1 numpy==2.4.6 scipy==1.17.1 statsmodels==0.15.0 openpyxl`). With newer versions
+(pandas 3, numpy 2.5, scipy 1.18) the Friedman tests and the cost tables are unchanged, but the paired Wilcoxon tests differ
+slightly, because floating-point noise in the averaged metrics decides whether two tools' values count as tied.
 
 ## Computational-cost run
 

@@ -32,5 +32,6 @@ jobs:
         shell: bash -el {0}
         run: |
           conda activate chimerabench
-          python -m pip install --quiet statsmodels scipy==1.17.1   # published tables were made with scipy 1.17.1
-          bash revision/tests/run_reproducibility.sh python
+          python -m venv /tmp/revenv   # package versions of the published tables
+          /tmp/revenv/bin/pip install --quiet pandas==2.3.1 numpy==2.4.6 scipy==1.17.1 statsmodels==0.15.0 openpyxl
+          bash revision/tests/run_reproducibility.sh /tmp/revenv/bin/python
