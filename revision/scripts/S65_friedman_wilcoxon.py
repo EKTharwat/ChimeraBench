@@ -29,7 +29,7 @@ def run(x, basis):
             if y.empty: continue
             for m in MET:
                 w = y.pivot_table(index="block", columns="Tool", values=m).reindex(columns=[t for t in tools if t in y.Tool.unique()])
-                w = w.dropna(axis=1, how="all").dropna() * 100
+                w = (w.dropna(axis=1, how="all").dropna() * 100).round(10)   # exact ties (no floating-point noise from averaging)
                 n, k = w.shape
                 row = dict(basis=basis, category=CAT_TITLE[cat], approach="de novo" if app == "denovo" else "reference", metric=m,
                            n_blocks=n, n_tools=k, chi2=np.nan, df=k - 1, p=np.nan, Kendall_W=np.nan)

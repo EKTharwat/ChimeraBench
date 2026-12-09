@@ -19,12 +19,12 @@ for key in ("orig", "merged"):
     res[key] = u.groupby(["approach", "Tool"])[["Sensitivity", "Specificity"]].mean() * 100
     for app in ("denovo", "reference"):
         for m in ("Sensitivity", "Specificity"):
-            w = u[u.approach == app].pivot(index=key, columns="Tool", values=m).dropna()
+            w = u[u.approach == app].pivot(index=key, columns="Tool", values=m).dropna().round(12)   # exact ties
             chi, p = friedmanchisquare(*[w[c] for c in w])
             fr.append(["original (28 units)" if key == "orig" else "merged (23 units)", "de novo" if app == "denovo" else "reference", m, len(w), w.shape[1], chi, p])
 c = pd.concat([res["orig"], res["merged"]], axis=1, keys=["o", "m"])
 rho = {m: spearmanr(res["orig"][m], res["merged"][m])[0] for m in ("Sensitivity", "Specificity")}
-for f in (AF / "Additional_File_Friedman_Wilcoxon.xlsx", ROOT / "Editor_Submisison_Final_Version/New_Unnumbered_Items/Additional_File_Friedman_Wilcoxon.xlsx"):
+for f in [x for x in (AF / "Additional_File_Friedman_Wilcoxon.xlsx", ROOT / "Editor_Submisison_Final_Version/New_Unnumbered_Items/Additional_File_Friedman_Wilcoxon.xlsx") if x.exists()]:
     wb = load_workbook(f)
     if "F.5" in wb.sheetnames: del wb["F.5"]
     ws = wb.create_sheet("F.5")

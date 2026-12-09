@@ -38,10 +38,9 @@ Reruns, in a temporary root, the Friedman / paired Wilcoxon analysis (`S65`, Add
 computational-cost summary (`29b_cost_summary.py`, `S75_build_AF06_cost.py`, Additional file 6) from `test_data/input`,
 and compares every table with `test_data/expected` (tolerance 1e-9). Result on the authors' machine: 7/7 checks passed.
 
-The published tables were made with pandas 2.3.1, numpy 2.4.6, scipy 1.17.1 and statsmodels 0.15.0; the CI test installs
-exactly these (`pip install pandas==2.3.1 numpy==2.4.6 scipy==1.17.1 statsmodels==0.15.0 openpyxl`). With newer versions
-(pandas 3, numpy 2.5, scipy 1.18) the Friedman tests and the cost tables are unchanged, but the paired Wilcoxon tests differ
-slightly, because floating-point noise in the averaged metrics decides whether two tools' values count as tied.
+The published tables were made with pandas 2.3.1, numpy 2.4.6, scipy 1.17.1 and statsmodels 0.15.0. The test also passes with
+pandas 3.1, numpy 2.5 and scipy 1.18: before the Friedman and paired Wilcoxon tests the averaged metrics are rounded to
+10 decimals, so tools with equal values form exact ties instead of differing by floating-point noise.
 
 ## Computational-cost run
 
@@ -131,3 +130,4 @@ the original Revio replicates, one replicate per process.
 | `S74_supp_longread_all.R` | Long-read supplementary figure (user 2026-12-09): PacBio + Nanopore factor scatters and heatmaps, challenge lines (PacBio + Nanopore), |
 | `S75_build_AF06_cost.py` | AF06 computational cost from the 2026-12-09 cost run (scripts/29b_cost_summary.py outputs): 3 runs per replicate, median per replicate, |
 | `S76_format_AF09_residual_error.py` | Format the residual sequencing error file as Additional file 9: number formats per column type, widths, frozen header. |
+| `S77_add_read_weighted_to_AF02.py` | Add read-weighted (abundance) vs ASV-level metrics to Additional file 2: ST2.7 / ST2.7R summaries (from S47), ST2.8 per-replicate read counts |

@@ -6,6 +6,9 @@
   computational-cost run (`29_*`), a script index, and a reproducibility test (`revision/tests/run_reproducibility.sh`,
   also run in CI) that reproduces the Friedman / paired Wilcoxon tables and the computational-cost summary from bundled
   test data. Data root configurable with `CB_REVISION_ROOT`.
+- Friedman / paired Wilcoxon (S65, S66): metrics rounded to 10 decimals before testing, so equal tool values are exact ties
+  (results no longer depend on floating-point noise or package versions; 3 of 2,470 replicate-level ITS comparisons cross
+  q = 0.05). S77 adds read-weighted vs ASV-level metrics to Additional file 2 (ST2.7-ST2.9).
 
 ## 1.0.2 (2026-11-03)
 
