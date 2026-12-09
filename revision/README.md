@@ -26,12 +26,12 @@ The layout under the root is `submission_Editor_Comments/{Scripts,Tables,Additio
 `raw_data/` (tool runs, cost run). R figure scripts source each other from `submission_Editor_Comments/Scripts`, so keep the
 scripts there. Some scripts also read inputs outside the root (CATCh-paper data construction, the Final_Confirmed_Benchmark archive and its
 software): S01b, S07, S11, S12, S14, S22, S31, S36, S37 and `29_cost_step.sh`; those paths are fixed in the scripts. Figures are drawn with R 4.x (`ggplot2`, `patchwork`, `cowplot`, `ggrepel`) and Python 3
-(`pandas`, `numpy`, `scipy`, `openpyxl`, `matplotlib`); vector output (SVG, PDF).
+(`pandas`, `numpy`, `scipy`, `statsmodels`, `openpyxl`, `matplotlib`); vector output (SVG, PDF).
 
 ## Reproducibility test
 
 ```bash
-bash revision/tests/run_reproducibility.sh python3
+bash revision/tests/run_reproducibility.sh python3   # needs pandas, numpy, scipy, statsmodels, openpyxl
 ```
 
 Reruns, in a temporary root, the Friedman / paired Wilcoxon analysis (`S65`, Additional file 3, sheets ST3.9-3.12) and the

@@ -2,7 +2,7 @@
 # Reproducibility test for the editor-revision scripts: reruns the Friedman / paired Wilcoxon analysis (S65) and the
 # computational-cost summary (29b_cost_summary.py, S75_build_AF06_cost.py) on the bundled test inputs in a temporary
 # root and compares every output table with the expected values (numeric tolerance 1e-9).
-# Usage: revision/tests/run_reproducibility.sh [python]   (python needs pandas, numpy, scipy, openpyxl)
+# Usage: revision/tests/run_reproducibility.sh [python]   (python needs pandas, numpy, scipy, statsmodels, openpyxl)
 set -euo pipefail
 PY=${1:-python3}
 HERE=$(cd "$(dirname "$0")/.." && pwd)

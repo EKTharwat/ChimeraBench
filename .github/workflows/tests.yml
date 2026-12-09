@@ -32,4 +32,5 @@ jobs:
         shell: bash -el {0}
         run: |
           conda activate chimerabench
+          python -m pip install --quiet statsmodels
           bash revision/tests/run_reproducibility.sh python
