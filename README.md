@@ -509,6 +509,7 @@ lib/               demultiplexing, truth, chimera tools, metrics and diversity (
 third_party/CATCh/ bundled CATCh, WEKA, models, DECIPHER reference (GPL, see below)
 data/              Duckweed reads, mock-4/5 download script and sample sheets, mock references
 reproduce/         configs, run scripts and expected results of the benchmark data sets
+revision/          editor-revision analyses and figure scripts, test data and reproducibility test (revision/README.md)
 examples/          config template
 tests/             test suite and small test data
 ```

@@ -27,3 +27,9 @@ jobs:
         run: |
           conda activate chimerabench
           bash tests/run_tests.sh
+
+      - name: Reproducibility of the editor-revision analyses (Friedman / Wilcoxon, computational cost)
+        shell: bash -el {0}
+        run: |
+          conda activate chimerabench
+          bash revision/tests/run_reproducibility.sh python

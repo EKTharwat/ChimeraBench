@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (2026-12-09): editor revision
+
+- `revision/`: scripts of the revised manuscript's analyses, tables, additional files and figures (S00-S76), the
+  computational-cost run (`29_*`), a script index, and a reproducibility test (`revision/tests/run_reproducibility.sh`,
+  also run in CI) that reproduces the Friedman / paired Wilcoxon tables and the computational-cost summary from bundled
+  test data. Data root configurable with `CB_REVISION_ROOT`.
+
 ## 1.0.2 (2026-11-03)
 
 - Diversity layer (`lib/diversity.py`, `lib/diversity.R`): the community each tool leaves behind compared with the
