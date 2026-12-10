@@ -80,7 +80,7 @@ chim_run_tool() {
       cp "$b.perseus.accnos" "$D/$sn.accnos" ;;
     ChimeraSlayer)  # de novo: reference=self
       al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=5, processors=$P)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=${CHIM_SLAYER_NUMWANTED:-5}, processors=$P)" >/dev/null 2>&1
       cp "$b.slayer.accnos" "$D/$sn.accnos" ;;
     Bellerophon)
       al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
