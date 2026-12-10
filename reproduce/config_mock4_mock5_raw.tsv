@@ -4,5 +4,5 @@
 # Reads start after the primers, so nothing is stripped (strip_fwd/strip_rev 0); truncLen as in the benchmark
 # (3' ends: mock4 F untruncated / R 140, mock5 F 210 / R 160). truth_ref is relative to data/mock4_mock5/<mock>/.
 study	platform	primer_fwd	primer_rev	strip_fwd	strip_rev	truncF	truncR	max_ee	demultiplex	barcode_file	barcode_location	truth_ref
-mock4	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	0	140	2,2	yes	sample-metadata.tsv	index	../../references/mock4_mock5_reference.fasta
-mock5	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	210	160	2,2	yes	sample-metadata.tsv	index	../../references/mock4_mock5_reference.fasta
+mock4	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	0	140	2,2	yes	sample-metadata.tsv	index	../../references/mock4_mock5_reference_V4.fasta
+mock5	illumina	GTGCCAGCMGCCGCGGTAA	GGACTACHVGGGTWTCTAAT	0	0	210	160	2,2	yes	sample-metadata.tsv	index	../../references/mock4_mock5_reference_V4.fasta
