@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased (2026-12-10): v2, revised paper
+
+- **Truth-only chimera layer:** with `--truth-correct`, every tool sees only the ASVs labelled chimera or non-chimera by
+  the Schloss/Quince MAFFT 98.65 % truth correction. 17 tool configurations (Bellerophon and mothur's reference
+  ChimeraSlayer removed); de novo ChimeraSlayer `numwanted=15`.
+- **Paper versions and references:** the benchmark's vsearch 2.17.1 binary, bundled in `third_party/vsearch-2.17.1/` and
+  linked by `install.sh`, runs the truth and chimera layers (`--vsearch` selects another; public builds, including the
+  current v2.17.1 release binary and 2.30.6, call slightly more VSEARCH_ref chimeras); DECIPHER and CATCh_ref use RDP trainset 19 through mothur Wang classification, as in the paper
+  (`lib/build_decipher_db.sh`, `decipher_db` config: rdp | grouped | folder).
+- **Truth databases:** `lib/download_truth_db.sh` (run by `install.sh`, `--no-truth-db` skips it) downloads and builds
+  SILVA 138.2, RDP 19, GreenGenes2 2024.09, UNITE 10.0 and NCBI RefSeq Targeted Loci, checks each against the md5 of the
+  benchmark's copy, and builds the ITS diversity database `refs/unite_its`.
+- **Reproduction:** mock-4/5 start from the benchmark's DADA2 output (`data/mock4_mock5_dada2/`, paper's V4 truth
+  reference); both data sets run truth correction -> 17 tools -> metrics. New expected tables: truth labels identical to
+  the paper in all 12 samples; Duckweed calls identical for all 17 tools; mock-4/5 calls identical for 14 tools, the three
+  ChimeraSlayer-based tools within their run-to-run variation (now also covering ChimeraSlayer_orig).
+- **Fixes:** mothur `chimera.uchime` failed silently on paths longer than 257 characters (UCHIME, UCHIME_ref and CATCh
+  now run in a short temporary folder); `--chimera-tools` now overrides `--chimera`; truth-correction workers follow
+  `--threads`/`--jobs` (were 12 per sample); diversity PCoA no longer stops when fewer than 2 axes are positive; mothur
+  runs in its output folder (no logfiles or kmer files in the working directory); Ion Torrent and Nanopore platforms
+  accepted by the metrics layer.
+
 ## Unreleased (2026-12-09): editor revision
 
 - `revision/`: scripts of the revised manuscript's analyses, tables, additional files and figures (S00-S76), the

@@ -51,7 +51,22 @@ chim_align() { local sn="$1" fa="$2" d="$CHIM_ROOT/Chimera_Alignment/$CHIM_STUDY
 
 # mothur 1.48.0 segfaults while exiting, after writing its output: run it in a subshell so bash's "Segmentation
 # fault" notice stays out of the logs. Success is judged by each tool's output files, not by mothur's exit status.
-mothur_q() { ( "$MOTHUR" "$@" ) >/dev/null 2>&1; }
+# runs from its set.dir(output=...) folder, so mothur's own logfiles and kmer files (left/right.7mer) stay with the results
+mothur_q() { local w m; w=$(printf '%s' "$1" | sed -n 's/.*set\.dir(output=\([^)]*\)).*/\1/p'); m=$(command -v "$MOTHUR" || echo "$MOTHUR")
+  [[ "$m" == /* ]] || m="$PWD/$m"
+  ( [[ -n "$w" && -d "$w" ]] && cd "$w"; "$m" "$@" ) >/dev/null 2>&1; }
+
+# DECIPHER as in the paper (16S: RDP trainset 19; ITS: UNITE): query ASVs -> mothur classify.seqs (Wang, cutoff 0 =
+# top genus) -> genus group -> FindChimeras against the grouped reference (CHIM_DECIPHER_DB, lib/build_decipher_db.sh).
+# Writes <b>.decipher.result (1-based positions of flagged sequences in <b>.fasta).
+chim_decipher_wang() { local b="$1" D="$2" P="$3" tx
+  mothur_q "#set.dir(output=$D);classify.seqs(fasta=$b.fasta, reference=$CHIM_DECIPHER_DB/rdp.fasta, taxonomy=$CHIM_DECIPHER_DB/rdp.tax, cutoff=0, processors=$P)" > "$D/classify.log" 2>&1
+  tx=$(ls "$D"/*.wang.taxonomy 2>/dev/null | head -1); [[ -s "$tx" ]] || return 1
+  awk -F'\t' '{n=split($2,a,";"); g=a[6]; sub(/\(.*/,"",g); print $1"\t"g"\t100"}' "$tx" > "$b.query_groups.tsv"
+  ( cd "$D" && CATCH_DECIPHER_DB="$CHIM_DECIPHER_DB/rdp_ref.sqlite" CATCH_QUERY_GROUPS="$b.query_groups.tsv" CATCH_MAX_GROUP_SIZE=-1 \
+      R --slave --args NA "$b.fasta" NA "$b.decipher.sqlite" "$b.decipher.result" < "$PIPE_DIR/third_party/CATCh/ChimeraFinder.R" ) >> "$D/classify.log" 2>&1
+  rm -f "$b.decipher.sqlite" "$D"/*.wang.tax.summary "$D"/mothur.*.logfile
+  [[ -f "$b.decipher.result" ]]; }
 
 # run one tool on one sample in its own folder D; writes D/<sample>.accnos; returns non-zero on failure
 chim_run_tool() {
@@ -75,7 +90,11 @@ chim_run_tool() {
       cp "$b.denovo.vsearch.accnos" "$D/$sn.accnos" ;;
     UCHIME)  # dereplicate=t for Illumina, f for PacBio (paper)
       local der=t; [[ "$CHIM_PLATFORM" == pacbio ]] && der=f
-      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, count=$b.count_table, dereplicate=$der, processors=$P)" >/dev/null 2>&1
+      # mothur's uchime refuses file paths longer than 257 characters: run it in a short temporary folder
+      local u; u=$(mktemp -d "${TMPDIR:-/tmp}/cbu.XXXXXX"); cp "$b.fasta" "$b.count_table" "$u/"
+      mothur_q "#set.logfile(name=$log);set.dir(output=$u);chimera.uchime(fasta=$u/${sn}_prechim.fasta, count=$u/${sn}_prechim.count_table, dereplicate=$der, processors=$P)" >/dev/null 2>&1
+      rm -f "$u/${sn}_prechim.fasta" "$u/${sn}_prechim.count_table"; cp "$u"/* "$D/" 2>/dev/null; rm -rf "$u"
+      [[ -s "$b.denovo.uchime.chimeras" ]] || return 1
       cp "$b.denovo.uchime.accnos" "$D/$sn.accnos" ;;
     UCHIME3) # size-annotated, abundance-sorted input
       awk -F'\t' 'NR==FNR{if ($1 !~ /^(#|Representative_Sequence)/) ab[$1]=$2; next}
@@ -93,7 +112,10 @@ chim_run_tool() {
       mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=${CHIM_SLAYER_NUMWANTED:-15}, processors=$P)" >/dev/null 2>&1
       cp "$b.slayer.accnos" "$D/$sn.accnos" ;;
     UCHIME_ref)
-      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, reference=$CHIM_FASTA, processors=$P)" >/dev/null 2>&1
+      local u; u=$(mktemp -d "${TMPDIR:-/tmp}/cbu.XXXXXX"); cp "$b.fasta" "$u/"; ln -s "$CHIM_FASTA" "$u/ref.fasta"   # uchime path limit (257)
+      mothur_q "#set.logfile(name=$log);set.dir(output=$u);chimera.uchime(fasta=$u/${sn}_prechim.fasta, reference=$u/ref.fasta, processors=$P)" >/dev/null 2>&1
+      rm -f "$u/${sn}_prechim.fasta" "$u/ref.fasta"; cp "$u"/* "$D/" 2>/dev/null; rm -rf "$u"
+      [[ -s "$b.ref.uchime.chimeras" ]] || return 1
       cp "$b.ref.uchime.accnos" "$D/$sn.accnos" ;;
     CATCh)   # benchmark de novo CATCh: CATCh_denovo.pl _m d on this layer's UCHIME + ChimeraSlayer + Perseus output, WEKA denovo.model
       local C="$PIPE_DIR/third_party/CATCh" R="$D/run_cwd" dn="$CHIM_ROOT/Denovo_Tools_Run" f
@@ -129,6 +151,20 @@ chim_run_tool() {
         -uchimeout "$b.uchime2.tsv" -chimeras "$b.chimeras.fasta" -notmatched "$b.notmatched.fasta" > "$log" 2>&1 || return 1
       chim_fasta_ids "$b.chimeras.fasta" > "$D/$sn.accnos" ;;
     CATCh_ref)  # final configuration: CATCh.pl UCHIME + DECIPHER, mothur slayer as CS feature, no Pintail, WEKA
+      if [[ "$CHIM_DECIPHER_DB" != grouped ]]; then   # paper: CATCh.pl UCHIME step only; DECIPHER feature = Wang-grouped DECIPHER
+        local C="$PIPE_DIR/third_party/CATCh" R="$D/run_cwd" f sl
+        mkdir -p "$R"; for f in CATCh.pl mothur uchime weka.jar Reference.model gold.fa; do ln -sf "$C/$f" "$R/$f"; done
+        awk '/^>/{id=substr($1,2); print id "\t" id}' "$b.fasta" > "$b.names"
+        ( cd "$R" && TERM="${TERM:-xterm}" perl CATCh.pl _f "$b.fasta" _m r _n "$b.names" _h "$D" _o u _p 1 _u "$R/gold.fa" _i "$sn" ) > "$log" 2>&1
+        [[ -s "$D/$sn/Tools_Results/Uchime_Result" ]] || return 1
+        chim_decipher_wang "$b" "$D" "$P" || return 1
+        awk 'FILENAME==ARGV[1]{for (i=1;i<=NF;i++) f[$i]=1; next} /^>/{n++; print ((n in f) ? 1 : 0)}' "$b.decipher.result" "$b.fasta" > "$D/$sn/Tools_Results/Decipher_Result"
+        al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
+        mothur_q "#set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >> "$log" 2>&1
+        python3 "$PIPE_DIR/lib/chimera/catch_ref.py" "$b.names" "$D/$sn/Tools_Results/Uchime_Result" \
+          "$D/$sn/Tools_Results/Decipher_Result" "$b.slayer.chimeras" "$C" "$b.CATCh_ref" >> "$log" 2>&1 || return 1
+        rm -rf "$R"; cp "$b.CATCh_ref.accnos" "$D/$sn.accnos"; rm -f "$b.fasta" "$b.count_table" "$b.align" "$D"/mothur.*.logfile; return 0
+      fi
       local C="$PIPE_DIR/third_party/CATCh" R="$D/run_cwd" f sl
       mkdir -p "$R"
       for f in CATCh.pl mothur uchime weka.jar Reference.model gold.fa ChimeraFinder.R silva_gold_ref.sqlite \
@@ -147,7 +183,12 @@ chim_run_tool() {
       python3 "$PIPE_DIR/lib/chimera/catch_ref.py" "$b.names" "$D/$sn/Tools_Results/Uchime_Result" \
         "$D/$sn/Tools_Results/Decipher_Result" "$sl" "$C" "$b.CATCh_ref" >> "$log" 2>&1 || return 1
       rm -rf "$R"; cp "$b.CATCh_ref.accnos" "$D/$sn.accnos" ;;
-    DECIPHER)   # CATCh's DECIPHER step: FindChimeras vs SILVA gold groups (third_party/CATCh/ChimeraFinder.R)
+    DECIPHER)   # paper: Wang genus groups + FindChimeras (CHIM_DECIPHER_DB); decipher_db=grouped: CATCh's SILVA gold groups
+      if [[ "$CHIM_DECIPHER_DB" != grouped ]]; then
+        chim_decipher_wang "$b" "$D" "$P" || return 1
+        awk 'NR==FNR{for (i=1;i<=NF;i++) f[$i]=1; next} /^>/{n++; if (n in f) print substr($1,2)}' "$b.decipher.result" "$b.fasta" > "$D/$sn.accnos"
+        rm -f "$b.fasta" "$b.count_table" "$D"/mothur.*.logfile; return 0
+      fi
       local C="$PIPE_DIR/third_party/CATCh"
       bash "$C/build_query_groups.sh" "$b.fasta" "$b.query_groups.tsv" "$C/silva_gold_degapped_grouped.fasta" > "$log" 2>&1 || return 1
       ( cd "$D" && CATCH_DECIPHER_DB="$C/silva_gold_ref.sqlite" CATCH_QUERY_GROUPS="$b.query_groups.tsv" \
@@ -190,6 +231,11 @@ chimera_study() {
   CHIM_FASTA=$(pget "$params" chimera_ref_fasta)
   if [[ "$CHIM_FASTA" == NA ]]; then CHIM_FASTA="$PIPE_DIR/refs/silva.gold.degapped.fasta"; else CHIM_FASTA=$(study_path "$CHIM_FASTA" "$s"); fi
   CHIM_DECIPHER_GROUP=$(pget "$params" decipher_max_group_size)
+  CHIM_DECIPHER_DB=$(pget "$params" decipher_db)   # rdp (default, 16S) | grouped (CATCh SILVA gold groups) | folder from lib/build_decipher_db.sh
+  case "$CHIM_DECIPHER_DB" in rdp|NA|"") CHIM_DECIPHER_DB="$PIPE_DIR/refs/decipher_rdp" ;; grouped) ;; *) CHIM_DECIPHER_DB=$(study_path "$CHIM_DECIPHER_DB" "$s") ;; esac
+  if [[ "$CHIM_DECIPHER_DB" != grouped ]] && printf '%s\n' "${tools[@]}" | grep -qxE 'DECIPHER|CATCh_ref'; then
+    [[ -s "$CHIM_DECIPHER_DB/rdp_ref.sqlite" ]] || { echo "chimera layer: DECIPHER reference not found: $CHIM_DECIPHER_DB (run ./install.sh, or lib/build_decipher_db.sh)" >&2; return 1; }
+  fi
   for f in "$CHIM_ALIGNED" "$CHIM_FASTA"; do
     [[ -s "$f" ]] || { echo "chimera layer: reference not found: $f (run ./install.sh or set chimera_ref_*)" >&2; return 1; }
   done

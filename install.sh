@@ -8,21 +8,24 @@
 #
 #   ./install.sh --no-chimera-refs  # skip the chimera-layer downloads (SILVA gold, original ChimeraSlayer)
 #   ./install.sh --no-diversity-db  # skip the diversity-layer contaminant databases (SILVA 138.2 NR99, ~200 MB)
+#   ./install.sh --no-truth-db      # skip the truth-layer databases (SILVA, RDP, GG2, UNITE, RefSeq; ~1.8 GB)
 #   ./install.sh --locked           # exact package versions of the tested environment (environment.lock.yml)
 #
 # Steps: conda/mamba env from environment.yml -> usearch binary into <env>/bin -> mothur 1.48.0 into <env>/opt
 #        -> chimera layer: SILVA gold (mothur) into refs/, microbiomeutil (original ChimeraSlayer) into third_party/
 #        -> diversity layer: SILVA 138.2 NR99 BLAST databases (prokaryotes, eukaryotes) into refs/
+#        -> truth layer: public databases of the contaminant check into refs/truth_db (lib/download_truth_db.sh)
 #        -> check_deps.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NAME="chimerabench"; PREFIX=""; USEARCH_SRC=""; CHIM_REFS=1; DIV_DB=1; ENVFILE="environment.yml"
+NAME="chimerabench"; PREFIX=""; USEARCH_SRC=""; CHIM_REFS=1; DIV_DB=1; TRUTH_DB=1; ENVFILE="environment.yml"
 while [[ $# -gt 0 ]]; do case "$1" in
   --name) NAME="$2"; shift 2;; --prefix) PREFIX="$2"; shift 2;; --usearch) USEARCH_SRC="$2"; shift 2;;
   --no-chimera-refs) CHIM_REFS=0; shift;;
   --no-diversity-db) DIV_DB=0; shift;;
+  --no-truth-db) TRUTH_DB=0; shift;;
   --locked) ENVFILE="environment.lock.yml"; shift;;
-  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
   *) echo "unknown option: $1" >&2; exit 2;; esac; done
 
 # ---- 1. package manager (first one that actually runs) ----
@@ -81,7 +84,7 @@ echo "      $("$DEST" --version 2>&1 | head -1)"
 
 # ---- 2a. mothur 1.48.0 (paper version) ----
 # Official release, not conda: bioconda's mothur 1.48.0 pins vsearch 2.15.2, and mothur 1.48.5 breaks
-# chimera.uchime with reference=. Unpacked in <env>/opt so its bundled vsearch does not shadow conda's 2.30.
+# chimera.uchime with reference=. Unpacked in <env>/opt so its bundled vsearch does not shadow conda's vsearch.
 MOPT="$ENV_PREFIX/opt/mothur-1.48.0"
 if [[ ! -x "$MOPT/mothur" ]]; then
   REL="https://github.com/mothur/mothur/releases/download/v1.48.0"
@@ -109,6 +112,18 @@ else
 fi
 echo "      $("$ENV_PREFIX/bin/mothur" --version 2>&1 | grep -m1 -i 'version')"
 
+# ---- 2a'. vsearch 2.17.1: the benchmark's binary (third_party/vsearch-2.17.1); public builds call slightly more
+# VSEARCH_ref chimeras. Replaces conda's vsearch in the environment; other systems keep conda's vsearch.
+VB="$HERE/third_party/vsearch-2.17.1/vsearch"
+if [[ "$(uname -s)/$(uname -m)" == Linux/x86_64 ]] && "$VB" --version >/dev/null 2>&1; then
+  ln -sf "$VB" "$ENV_PREFIX/bin/vsearch"
+  echo "      $("$ENV_PREFIX/bin/vsearch" --version 2>&1 | head -1 | cut -d, -f1) (the benchmark's binary)"
+else
+  echo "      NOTE: the benchmark's vsearch 2.17.1 binary does not run here; using conda's $("$ENV_PREFIX/bin/vsearch" --version 2>&1 | head -1 | cut -d_ -f1)."
+  echo "            VSEARCH_ref can call a few more chimeras than the paper (README, Known issues)."
+fi
+
+
 # ---- 2b. chimera layer references ----
 if [[ $CHIM_REFS == 1 ]]; then
   REFS="$HERE/refs"; mkdir -p "$REFS"
@@ -121,6 +136,13 @@ if [[ $CHIM_REFS == 1 ]]; then
   [[ -s "$REFS/silva.gold.degapped.fasta" ]] || awk '/^>/{if (s != "") print s; print; s = ""; next}
       {gsub(/[-.]/, ""); s = s $0} END{print s}' "$REFS/silva.gold.align" > "$REFS/silva.gold.degapped.fasta"
   echo "      SILVA gold: $(grep -c '^>' "$REFS/silva.gold.degapped.fasta") sequences in $REFS"
+  if [[ ! -s "$REFS/decipher_rdp/rdp_ref.sqlite" ]]; then   # DECIPHER / CATCh_ref reference of the paper (16S): RDP trainset 19
+    echo "[2b] downloading RDP trainset 19 (mothur trainset19_072023.rdp.tgz) and building the DECIPHER reference"
+    curl -fL --retry 3 -o "$REFS/trainset19.tgz" https://mothur.s3.us-east-2.amazonaws.com/wiki/trainset19_072023.rdp.tgz
+    mkdir -p "$REFS/_rdp" && tar -xzf "$REFS/trainset19.tgz" -C "$REFS/_rdp" && rm -f "$REFS/trainset19.tgz"
+    RSCRIPT="$ENV_PREFIX/bin/Rscript" bash "$HERE/lib/build_decipher_db.sh" "$(find "$REFS/_rdp" -name '*.rdp.fasta' | head -1)" \
+      "$(find "$REFS/_rdp" -name '*.rdp.tax' | head -1)" "$REFS/decipher_rdp" && rm -rf "$REFS/_rdp"
+  fi
   # BLAST+ 2.9.0 + legacy_blast.pl wrappers (formatdb/megablast/blastall) for the original ChimeraSlayer: the
   # benchmark ran it with Ubuntu's ncbi-blast+-legacy 2.9.0; conda's blast-legacy 2.2.26 gives different calls and
   # conda's blast=2.9.0 does not solve with the R stack. Only blastn, makeblastdb and legacy_blast.pl are kept.
@@ -172,6 +194,12 @@ if [[ $DIV_DB == 1 ]]; then
   else
     echo "      NOTE: diversity databases need BLAST+ (installed with the chimera references); skipped"
   fi
+fi
+
+# ---- 2d. truth layer databases ----
+if [[ $TRUTH_DB == 1 ]]; then
+  echo "[2d] truth layer: SILVA 138.2, RDP 19, GreenGenes2 2024.09, UNITE 10.0, NCBI RefSeq Targeted Loci"
+  bash "$HERE/lib/download_truth_db.sh" "$HERE/refs/truth_db" "" "${BOPT:-$ENV_PREFIX/opt/blast-2.9.0}/bin/makeblastdb"
 fi
 
 # ---- 3. verify ----

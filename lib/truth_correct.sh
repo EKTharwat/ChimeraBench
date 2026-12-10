@@ -10,7 +10,7 @@
 #         <out_study_dir>/Truth_Corrected/<sample>/<sample>_truth.{fasta,count_table}  chimera + non-chimera ASVs only
 #         <out_study_dir>/Truth_Corrected/<sample>/removed_asvs.tsv                   excluded ASVs and why
 #         <out_study_dir>/Truth_Corrected/truth_correction_summary.tsv
-# Databases: CHIMERABENCH_TRUTH_DB (default refs/truth_db, filled by refs/download_truth_db.sh); needs mafft, mothur, vsearch.
+# Databases: CHIMERABENCH_TRUTH_DB (default refs/truth_db, filled by lib/download_truth_db.sh); needs mafft, mothur, vsearch.
 
 truth_correct_one() {   # <sample_dir> <reference> <marker> <out_dir>
   local sdir="$1" ref="$2" amp="$3" d="$4" sn fa ct
@@ -37,6 +37,7 @@ truth_correct_study() {
   echo "-- truth correction (Schloss/Quince MAFFT 98.65%): reference=$ref marker=$amp jobs=$jobs"
   local t=$(( ${THREADS:-2} / jobs )); (( t < 1 )) && t=1
   export CHIMERABENCH_TRUTH_DB="${CHIMERABENCH_TRUTH_DB:-$PIPE_DIR/refs/truth_db}" PIPE_DIR CHIMERABENCH_THREADS="${CHIMERABENCH_THREADS:-$t}"
+  export VSEARCH="$(command -v "${VSEARCH:-vsearch}")"   # exact-match search + candidate prefilter (MAFFT scores every candidate); 2.17.1 as the chimera layer
   for sdir in "$sout"/*/; do
     sn=$(basename "$sdir"); [[ -f "$sdir/${sn}_prechim.fasta" ]] && printf '%s\n' "$sdir"
   done | xargs -P "$jobs" -I{} bash -c 'r=$(truth_correct_one "$1" "$2" "$3" "$4/$(basename "$1")"); echo "$(basename "$1") $r"' _ {} "$ref" "$amp" "$tdir" \

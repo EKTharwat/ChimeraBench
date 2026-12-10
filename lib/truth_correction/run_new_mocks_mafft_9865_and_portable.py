@@ -39,7 +39,7 @@ NEW_PORTABLE = PAPER / "CATCH_Notebooks_Portable_MAFFT_9865_108Mocks_20261128"
 NEW_ZIP = PAPER / "CATCH_Notebooks_Portable_MAFFT_9865_108Mocks_20261128.zip"
 
 MOTHUR = os.environ.get("MOTHUR", "mothur")
-N_WORKERS = min(12, os.cpu_count() or 8)
+N_WORKERS = int(os.environ.get("CHIMERABENCH_THREADS") or min(12, os.cpu_count() or 8))   # ChimeraBench: threads per sample
 CONTAM_CUTOFF = 98.65
 MOCKREF_MAX_ID = 99.0
 

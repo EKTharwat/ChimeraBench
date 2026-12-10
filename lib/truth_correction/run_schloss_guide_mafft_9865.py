@@ -51,13 +51,13 @@ SCRIPTS_DIR = f"{SCHLOSS_DIR}/scripts"
 SUMM_DIR = f"{SCHLOSS_DIR}/summaries_MAFFT_9865"
 OUT_FT_ROOT = f"{SCHLOSS_DIR}/Feature_Tables_SchlossGuide_MAFFT_9865"
 SE_ROOT = f"{SCHLOSS_DIR}/seq.error_MAFFT_SchlossGuide"
-VSEARCH = os.environ.get("VSEARCH", f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch")
+VSEARCH = os.environ.get("VSEARCH", "vsearch")
 
 CONTAM_CUTOFF = 98.65
 MOCKREF_MAX_ID = 99.0
 PREFILTER_ID = "0.95"
 PREFILTER_QCOV = "0.95"
-N_WORKERS = min(12, os.cpu_count() or 8)
+N_WORKERS = int(os.environ.get("CHIMERABENCH_THREADS") or min(12, os.cpu_count() or 8))   # ChimeraBench: threads per sample
 
 sys.path.insert(0, SCRIPTS_DIR)
 sys.path.insert(0, f"{R}/Paper/Mocks_Truth")

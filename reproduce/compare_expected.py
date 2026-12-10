@@ -5,6 +5,7 @@ Usage: compare_expected.py <out_dir> <expected_dir> [study ...]
   out_dir       the --out of the run (holds <study>/ folders)
   expected_dir  e.g. reproduce/expected/duckweed (tables with a 'study' column for multi-study sets)
 Checks, per study: read tracking (reads kept at each DADA2 step), truth (seq.error error rate, ASVs, chimeras),
+truth correction (ASVs kept, chimeras),
 chimera calls per tool and sample, and TP/FP/TN/FN + the five metrics per tool and sample.
 Exit status 0 if everything matches, 1 otherwise.
 mothur's de novo ChimeraSlayer is not fully deterministic (README "Known issues"); for it and for CATCh, which uses
@@ -16,7 +17,7 @@ import sys
 import pandas as pd
 
 TOL = 1e-6
-VARIABLE = {"ChimeraSlayer", "CATCh"}   # mothur de novo ChimeraSlayer and the tool that uses it
+VARIABLE = {"ChimeraSlayer", "CATCh", "ChimeraSlayer_orig"}   # mothur de novo ChimeraSlayer, CATCh (uses it), original ChimeraSlayer (unseeded bootstrap)
 VAR_FRAC = 0.03
 N_VAR = [0]   # values accepted as known variation, over all tables
 
@@ -67,7 +68,7 @@ def main(out, exp_dir, studies):
     for st in studies:
         print(f"[{st}]")
         e = {n: load(f"{exp_dir}/{n}", sep="," if n.endswith(".csv") else "\t")
-             for n in ("read_tracking.csv", "truth_summary.tsv", "chimera_summary.tsv", "per_replicate.tsv")}
+             for n in ("read_tracking.csv", "truth_summary.tsv", "truth_correction_summary.tsv", "chimera_summary.tsv", "per_replicate.tsv")}
         if multi:
             e = {n: (t[t.study == st].drop(columns="study") if t is not None else None) for n, t in e.items()}
         S = f"{out}/{st}"
@@ -75,6 +76,9 @@ def main(out, exp_dir, studies):
                       [c for c in e["read_tracking.csv"].columns if c != "sample"])
         ok &= compare("truth", load(f"{S}/Truth/truth_summary.tsv"), e["truth_summary.tsv"], ["sample"],
                       ["overall_error_rate", "n_asv", "n_chimera"])
+        if e["truth_correction_summary.tsv"] is not None:
+            ok &= compare("truth correction", load(f"{S}/Truth_Corrected/truth_correction_summary.tsv"),
+                          e["truth_correction_summary.tsv"], ["sample"], ["n_dada2_asv", "n_truth_asv", "n_chimera"])
         ok &= compare("chimera calls", load(f"{S}/chimera_summary.tsv"), e["chimera_summary.tsv"],
                       ["tool", "sample"], ["n_asv", "n_chimera"])
         ok &= compare("metrics", load(f"{S}/Metrics/per_replicate.tsv"), e["per_replicate.tsv"], ["sample", "tool"],

@@ -18,6 +18,12 @@ software, each under its own license.
 These files are distributed together with ChimeraBench (aggregation) and keep their licenses.
 `third_party/CATCh/BUNDLE.md` describes each file.
 
+## Bundled in `third_party/vsearch-2.17.1/`
+
+| Component | Version | License | Notes |
+|---|---|---|---|
+| VSEARCH (Rognes et al. 2016, *PeerJ* 4:e2584) | 2.17.1 | GPL-3.0 or BSD 2-Clause (`LICENSE.txt`) | the benchmark's Linux x86-64 binary, unchanged; source: github.com/torognes/vsearch (tag v2.17.1); see its `README.md` |
+
 ## Downloaded by `install.sh`
 
 | Component | Version | License | Source |
@@ -27,6 +33,8 @@ These files are distributed together with ChimeraBench (aggregation) and keep th
 | NCBI BLAST+ | 2.9.0 | public domain (US government work) | ftp.ncbi.nlm.nih.gov/blast/executables |
 | microbiomeutil (ChimeraSlayer) | r20110519 | BSD 3-clause, Broad Institute (LICENSE files in the package) | sourceforge.net/projects/microbiomeutil |
 | SILVA gold reference (mothur) | silva.gold.bacteria | SILVA license (www.arb-silva.de/silva-license-information) | mothur wiki |
+| RDP trainset 19 (mothur) | 072023 | terms of the RDP / mothur distribution | mothur wiki |
+| Truth-layer databases (`lib/download_truth_db.sh`) | SILVA 138.2, GreenGenes2 2024.09, UNITE 10.0, NCBI RefSeq Targeted Loci | each under its provider's terms (see each source) | arb-silva.de, ftp.microbio.me, unite.ut.ee, ftp.ncbi.nlm.nih.gov |
 
 ## Installed from conda (`environment.yml`)
 

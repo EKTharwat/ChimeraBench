@@ -43,7 +43,7 @@ sys.path.insert(0, OUT)
 from run_all_29_mocks_mafft_comparison import load_fasta
 from run_all_97_mocks_mafft import collect_all_738_replicates
 
-VSEARCH = os.environ.get("VSEARCH", f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch")
+VSEARCH = os.environ.get("VSEARCH", "vsearch")
 
 DBS_BY_AMP = {
     "16S": {
@@ -62,7 +62,7 @@ DBS_BY_AMP = {
     },
 }
 RDP_TAX = f"{R}/Scripts/trainset19_072023.rdp/trainset19_072023.rdp.tax"
-# ChimeraBench: public databases from one folder (refs/download_truth_db.sh), same files as the paper
+# ChimeraBench: public databases from one folder (lib/download_truth_db.sh), same files as the paper
 TDB = os.environ.get("CHIMERABENCH_TRUTH_DB")
 if TDB:
     DBS_BY_AMP = {

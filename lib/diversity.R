@@ -66,7 +66,11 @@ for (pn in c("denovo", "reference")) for (index in c("bray", "jaccard", "canberr
   dd <- vegdist(cm, method = index, binary = (index == "jaccard"))
   if (any(!is.finite(as.matrix(dd)))) next
   pc <- cmdscale(dd, k = 2, eig = TRUE)
-  ve <- round(100 * pc$eig[1:2] / sum(pc$eig[pc$eig > 0]), 1)
+  # fewer than 2 positive eigenvalues (e.g. identical profiles): cmdscale returns < 2 axes; missing axes = 0
+  pts <- matrix(0, nrow(cm), 2); if (length(pc$points)) pts[, seq_len(ncol(as.matrix(pc$points)))] <- as.matrix(pc$points)
+  pc$points <- pts
+  ev <- c(pc$eig, 0, 0)[1:2]; ev[is.na(ev) | ev < 0] <- 0
+  ve <- round(100 * ev / max(sum(pc$eig[pc$eig > 0]), 1e-12), 1)
   df <- data.frame(sample_col = rownames(cm), caller = sub("\\|.*", "", rownames(cm)), PCo1 = pc$points[, 1],
                    PCo2 = pc$points[, 2])
   write.table(df, file.path(d, sprintf("beta_%s_%s_pcoa.tsv", index, pn)), sep = "\t", quote = FALSE, row.names = FALSE)

@@ -56,6 +56,7 @@ CONFIG_DEFAULTS <- list(
   chimera_ref_aligned = c(illumina = "NA",     pacbio = "NA"),
   chimera_ref_fasta = c(illumina = "NA",       pacbio = "NA"),
   decipher_max_group_size = c(illumina = "-1", pacbio = "-1"),
+  decipher_db      = c(illumina = "rdp",       pacbio = "rdp"),
   metrics          = c(illumina = "auto",      pacbio = "auto"),
   metrics_marker   = c(illumina = "16S",       pacbio = "16S"),
   metrics_bins     = c(illumina = "NA",        pacbio = "NA"),
@@ -210,6 +211,8 @@ validate_config <- function(cfg, input_dir) {
           add(s, col, " not found: ", resolve_barcode_file(p[[col]], sdir))
     }
     if (!grepl("^-?[0-9]+$", p[["decipher_max_group_size"]])) add(s, "decipher_max_group_size must be an integer (-1 = no limit)")
+    if (!p[["decipher_db"]] %in% c("rdp", "grouped", "NA") && !dir.exists(resolve_barcode_file(p[["decipher_db"]], sdir)))
+      add(s, "decipher_db must be rdp | grouped | a folder made by lib/build_decipher_db.sh: ", p[["decipher_db"]])
     if (!p[["metrics"]] %in% c("auto", "yes", "no")) add(s, "metrics must be auto|yes|no")
     if (p[["metrics"]] == "yes" && (p[["truth_ref"]] == "NA" || p[["chimera_tools"]] == "NA"))
       add(s, "metrics=yes needs truth_ref and chimera_tools")

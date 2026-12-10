@@ -35,7 +35,7 @@ diversity_on() { [[ $(pget "$1" diversity) != no && $(pget "$1" truth_ref) != NA
 # contaminant database: diversity_db, or (auto) SILVA 138.2 prokaryotes for 16S, eukaryotes for 18S, UNITE for ITS (./install.sh)
 diversity_db() { local db; db=$(pget "$1" diversity_db)
   if [[ $db == auto ]]; then case $(pget "$1" metrics_marker) in
-      18S) db="$PIPE_DIR/refs/silva_138.2_euk" ;; ITS) db="$PIPE_DIR/refs/unite_its" ;;   # UNITE BLAST db (refs/download_truth_db.sh)
+      18S) db="$PIPE_DIR/refs/silva_138.2_euk" ;; ITS) db="$PIPE_DIR/refs/unite_its" ;;   # UNITE BLAST db (lib/download_truth_db.sh)
       *) db="$PIPE_DIR/refs/silva_138.2_prok" ;; esac; fi
   echo "$db"; }
 
@@ -52,6 +52,7 @@ Required:
 Options:
   --usearch EXE    usearch executable for -fastx_truncate      (default: usearch on PATH)
   --mothur EXE     mothur executable for the truth layer       (default: mothur on PATH)
+  --vsearch EXE    vsearch for the truth and chimera layers (paper: 2.17.1)  (default: vsearch on PATH)
   --truth-ref FILE reference fasta of the mock community: runs the truth layer (mothur seq.error,
                    ignorechimeras=true) for every selected study. Per study: config column truth_ref
   --demultiplex yes|no   yes: <input>/<study>/ holds one multiplexed run (R1, R2 and, for barcode_location=index,
@@ -74,7 +75,7 @@ Options:
   --truth-correct  truth-correction layer (paper revision): Schloss/Quince MAFFT 98.65% rules label each ASV
                    chimera / non-chimera / excluded (contaminant, unresolved); chimera tools and metrics then use
                    chimera + non-chimera ASVs only. Needs truth_ref, mafft and the databases of
-                   refs/download_truth_db.sh (or CHIMERABENCH_TRUTH_DB)
+                   lib/download_truth_db.sh, run by ./install.sh (or CHIMERABENCH_TRUTH_DB)
   --studies LIST   comma-separated subset of config studies     (default: all)
   --force          re-run studies that already have output      (default: skip them)
   --keep-work      keep <out>/<study>/_work (trimmed/filtered fastq)
@@ -95,7 +96,7 @@ Parameter overrides (applied to every selected study, win over the config file):
 EOF
 }
 
-INPUT=""; CONFIG=""; OUT=""; USEARCH="usearch"; MOTHUR="mothur"; VSEARCH="vsearch"
+INPUT=""; CONFIG=""; OUT=""; USEARCH="usearch"; MOTHUR="mothur"; VSEARCH="vsearch"; export VSEARCH
 CS_DIR="$PIPE_DIR/third_party/microbiomeutil-r20110519"; THREADS=8; JOBS=1; TRUTH_CORRECT=0; STUDIES=""; FORCE=0; KEEP=0; CHECK_ONLY=0
 SETS=()   # --set k=v arguments forwarded to every R/config.R call
 while [[ $# -gt 0 ]]; do case "$1" in
@@ -105,6 +106,7 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --version) echo "$VERSION"; exit 0;;
   -h|--help) usage; exit 0;;
   --mothur) MOTHUR="$2"; shift 2;;
+  --vsearch) VSEARCH="$2"; shift 2;;
   --jobs) JOBS="$2"; shift 2;;
   --truth-correct) TRUTH_CORRECT=1; shift;;
   --chimera) SETS+=(--set "chimera_tools=all"); shift;;
@@ -117,6 +119,9 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --*)   [[ $# -ge 2 && "$2" != --* ]] || { echo "ERROR: option $1 needs a value" >&2; usage >&2; exit 2; }
          k="${1#--}"; SETS+=(--set "${k//-/_}=$2"); shift 2;;   # unknown names are rejected by config.R
   *) echo "Unknown option: $1" >&2; usage >&2; exit 2;; esac; done
+# --chimera-tools LIST wins over --chimera (= all), in any order
+if printf '%s\n' "${SETS[@]}" | grep -q '^chimera_tools=' && printf '%s\n' "${SETS[@]}" | grep '^chimera_tools=' | grep -qv '^chimera_tools=all$'; then
+  S_=(); for x in "${SETS[@]}"; do [[ "$x" == "chimera_tools=all" ]] && unset 'S_[-1]' || S_+=("$x"); done; SETS=("${S_[@]}"); fi
 [[ -z "$INPUT" || -z "$CONFIG" || -z "$OUT" ]] && { echo "ERROR: --input, --config and --out are required" >&2; usage >&2; exit 2; }
 [[ -d "$INPUT" ]] || { echo "ERROR: input directory not found: $INPUT" >&2; exit 2; }
 for p_ in "$INPUT" "$OUT" "$PIPE_DIR"; do   # mothur and several tools cannot handle spaces in paths

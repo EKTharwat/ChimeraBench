@@ -61,8 +61,8 @@ Each layer can run on its own. If a study's DADA2 output already exists, only th
 ## Installation
 
 Requirements: Linux x86-64 (tested on Ubuntu 20.04), [conda](https://github.com/conda-forge/miniforge), mamba or
-micromamba, about 4.5 GB of disk space (1 GB of it for the diversity layer's SILVA databases), and internet access during
-installation.
+micromamba, about 6.5 GB of disk space (1 GB for the diversity layer's SILVA databases, 1.8 GB for the truth layer's
+databases), and internet access during installation.
 
 ```bash
 git clone https://github.com/EKTharwat/ChimeraBench.git
@@ -76,27 +76,36 @@ bash tests/run_tests.sh         # optional, ~5 min: 39 tests on the bundled data
 
 | Component | Source | Used by |
 |---|---|---|
-| R, dada2, ShortRead, Biostrings, DECIPHER 3.6.0, cutadapt, vsearch 2.30, Java, Perl, Python (pandas, Biopython) | conda-forge / bioconda (`environment.yml`) | all layers |
+| R, dada2, ShortRead, Biostrings, DECIPHER 3.6.0, cutadapt, vsearch, Java, Perl, Python (pandas, Biopython) | conda-forge / bioconda (`environment.yml`) | all layers |
 | usearch 11.0.667 (public domain) | [rcedgar/usearch_old_binaries](https://github.com/rcedgar/usearch_old_binaries) | primer stripping, UCHIME2, UCHIME3 |
+| vsearch 2.17.1: the benchmark's Linux x86-64 binary, linked into the environment | bundled in `third_party/vsearch-2.17.1/` | VSEARCH, VSEARCH_ref, truth correction |
 | mothur 1.48.0, official release package (not conda): the benchmark's exact binary, checked by MD5 | [mothur releases](https://github.com/mothur/mothur/releases/tag/v1.48.0) | truth, mothur-based tools |
 | NCBI BLAST+ 2.9.0 (`legacy_blast.pl` wrappers) | [NCBI](https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.9.0/) | original ChimeraSlayer |
 | SILVA gold reference (mothur `silva.gold.bacteria`) | [mothur wiki](https://mothur.s3.us-east-2.amazonaws.com/wiki/silva.gold.bacteria.zip) → `refs/` | reference-based tools |
 | SILVA 138.2 SSU Ref NR99 (~200 MB), split into prokaryote and eukaryote BLAST databases | [SILVA](https://www.arb-silva.de/no_cache/download/archive/release_138.2/Exports/) → `refs/silva_138.2_{prok,euk}` | diversity layer (contaminants) |
 | microbiomeutil r20110519 (original ChimeraSlayer) | [SourceForge](https://sourceforge.net/projects/microbiomeutil/) → `third_party/` | ChimeraSlayer_orig |
-| CATCh, WEKA, models, DECIPHER reference | bundled in `third_party/CATCh/` | CATCh, CATCh_ref, DECIPHER |
+| RDP trainset 19 (mothur `trainset19_072023.rdp`), built into a DECIPHER database by `lib/build_decipher_db.sh` | [mothur wiki](https://mothur.s3.us-east-2.amazonaws.com/wiki/trainset19_072023.rdp.tgz) → `refs/decipher_rdp` | DECIPHER, CATCh_ref (16S) |
+| Truth-layer databases: SILVA 138.2, RDP trainset 19, GreenGenes2 2024.09, UNITE 10.0, NCBI RefSeq Targeted Loci (16S, 18S, ITS), built by `lib/download_truth_db.sh` | SILVA, mothur, [GreenGenes2](http://ftp.microbio.me/greengenes_release/2024.09/), [UNITE](https://doi.org/10.15156/BIO/3301229), [NCBI](https://ftp.ncbi.nlm.nih.gov/refseq/TargetedLoci/) → `refs/truth_db`, `refs/unite_its` | truth correction (contaminant check), diversity layer (ITS) |
+| CATCh, WEKA, models | bundled in `third_party/CATCh/` | CATCh, CATCh_ref |
 
-Three versions are pinned on purpose, because other versions change the results:
+Four versions are pinned on purpose, because other versions change the results:
+- **vsearch 2.17.1, the benchmark's own binary** (bundled). Public builds, the v2.17.1 binary of the vsearch release page
+  and vsearch 2.30.6 alike, call 1-7 more VSEARCH_ref chimeras per mock-4/5 sample (169 instead of 162 in one sample);
+  conda's 2.17.1 cannot be installed next to R 4.5. On other systems than Linux x86-64 conda's vsearch is used.
 - **mothur 1.48.0**, the version of the paper. In 1.48.5, `chimera.uchime` with a reference fails.
 - **BLAST+ 2.9.0** for the original ChimeraSlayer. conda's `blast-legacy` 2.2.26 calls some chimeras differently.
 - **DECIPHER 3.6.0**.
 
 `check_deps.sh` prints every version. Tested environment: R 4.5.3, dada2 1.38.0, cutadapt 5.2, usearch 11.0.667,
-mothur 1.48.0, vsearch 2.30.6, DECIPHER 3.6.0, BLAST+ 2.9.0, Python 3.13, Ubuntu 20.04.
+mothur 1.48.0, vsearch 2.17.1, DECIPHER 3.6.0, BLAST+ 2.9.0, Python 3.13, Ubuntu 20.04.
 `environment.lock.yml` lists every conda package of that environment with its exact version.
 
 Installer options: `--name ENV` or `--prefix PATH` (where the environment goes), `--usearch PATH` (use an existing
 usearch), `--no-chimera-refs` (skip SILVA gold and the original ChimeraSlayer: DADA2 and truth layers only),
-`--no-diversity-db` (skip the SILVA 138.2 contaminant databases: no diversity layer).
+`--no-diversity-db` (skip the SILVA 138.2 contaminant databases: no diversity layer), `--no-truth-db` (skip the
+truth-layer databases: no `--truth-correct`). `lib/download_truth_db.sh` checks every database against the md5 of the
+benchmark's copy. All are fixed releases except NCBI RefSeq Targeted Loci, which NCBI updates; the 2026-12-10
+download has the same sequences as the benchmark's (2026-11-13), with 22 renamed taxa in the 16S file.
 
 ## Quick start
 
@@ -123,8 +132,12 @@ Two data sets of the paper ship with the repository, each with a config, a run s
 
 | Data set | Platform | Reads | Run | Expected results |
 |---|---|---|---|---|
-| Duckweed (ENA PRJNA1016047, 4 replicates) | PacBio Sequel, full-length 16S | in `data/duckweed/` (123 MB, MD5-checked) | `bash reproduce/run_duckweed.sh` (~1.5 h with 8-11 threads) | `reproduce/expected/duckweed/`: identical to the paper |
-| mockrobiota mock-4 + mock-5 (8 replicates) | Illumina MiSeq, 16S V4 | download: `bash data/mock4_mock5/download_mockrobiota.sh` (2.8 GB) | `bash reproduce/run_mock4_mock5.sh` (~1-2 h) | `reproduce/expected/mock4_mock5/` |
+| Duckweed (ENA PRJNA1016047, 4 replicates) | PacBio Sequel, full-length 16S | in `data/duckweed/` (123 MB, MD5-checked) | `bash reproduce/run_duckweed.sh` (~2 h with 8 threads) | `reproduce/expected/duckweed/`: identical to the paper (ASVs, truth, all 17 tools, TP/FP/TN/FN) |
+| mockrobiota mock-4 + mock-5 (8 replicates) | Illumina MiSeq, 16S V4 | the benchmark's DADA2 output in `data/mock4_mock5_dada2/` (0.8 MB) | `bash reproduce/run_mock4_mock5.sh` (~1-2 h) | `reproduce/expected/mock4_mock5/` |
+
+Both runs go through truth correction (`--truth-correct`) and the 17 tools. Tested against the paper: the DADA2 ASVs
+(Duckweed) and the truth labels (all 12 samples) are identical; 14 of the 17 tools give identical calls on every ASV,
+and the three ChimeraSlayer-based tools differ in 0.1-1.3 % of the ASVs (see [Known issues](#known-issues-and-notes)).
 
 Each run script ends by comparing your results, table by table, with the expected ones:
 
@@ -132,8 +145,9 @@ Each run script ends by comparing your results, table by table, with the expecte
 [duckweed]
   read tracking    identical: 4 rows
   truth            identical: 4 rows
-  chimera calls    identical: 76 rows
-  metrics          identical: 76 rows
+  truth correction identical: 4 rows
+  chimera calls    identical: 68 rows
+  metrics          identical: 68 rows
 ALL IDENTICAL to the expected results
 ```
 
@@ -164,10 +178,11 @@ bash data/download_pacbio_ena.sh BEI
 
 ### Notes on mock-4 / mock-5
 
-For mock-4/5 the paper demultiplexed the runs with QIIME 2 before DADA2. The pipeline demultiplexes with cutadapt
-instead (`demultiplex=yes`), which assigns 3-5 % more or fewer reads per sample. More than 99.5 % of the reads fall
-in the same ASVs, so the results are close to the paper's but not identical. The expected results for mock-4/5 are
-those of the cutadapt route. See `data/mock4_mock5/README.md`.
+The paper demultiplexed the mock-4/5 runs with QIIME 2 before DADA2, so `reproduce/run_mock4_mock5.sh` starts from the
+paper's DADA2 output and gives the paper's truth labels. The raw-read route is still available
+(`bash data/mock4_mock5/download_mockrobiota.sh`, then `reproduce/config_mock4_mock5_raw.tsv`): the pipeline demultiplexes
+with cutadapt, which assigns 3-5 % more or fewer reads per sample, so its ASVs and results are close to, not identical
+with, the paper's. See `data/mock4_mock5/README.md`.
 
 ## Usage
 
@@ -246,13 +261,18 @@ data were generated. Set them per study in the config, or for all studies on the
 - **mothur 1.48.0 crashes while exiting**, after it has written its results. The pipeline hides this notice and
   judges every tool by its output files; a tool that really failed is reported in `chimera_summary.tsv`. If you
   run mothur 1.48.0 yourself, "Segmentation fault" at the end of a run is harmless.
-- **mock-4 / mock-5 demultiplexing.** The paper used QIIME 2; the pipeline uses cutadapt. Results are close but not
-  identical (see [Reproducing the benchmark](#reproducing-the-benchmark)).
+- **mock-4 / mock-5 demultiplexing.** The paper used QIIME 2; the pipeline uses cutadapt. The reproduce run therefore
+  starts from the paper's DADA2 output (see [Reproducing the benchmark](#reproducing-the-benchmark)).
 - **Revio (ZymoBIOMICS Gut).** The settings in `data/pacbio_datasets.tsv` are those recorded by the run behind the
   paper's results (maxLen 1600, pseudo-pooling). Another parameter table of the benchmark lists maxLen 1800 and no
   pooling.
-- **VSEARCH version.** The environment has VSEARCH 2.30.6; the benchmark used 2.29.4 and 2.30.0 (the 2.29.4
-  binary is no longer available). On the duckweed data the results are identical.
+- **VSEARCH version.** The benchmark's vsearch 2.17.1 binary (`third_party/vsearch-2.17.1/`) runs the truth layer
+  (exact-match search and the >=95% candidate prefilter; MAFFT scores every candidate) and the VSEARCH and VSEARCH_ref
+  tools. Other builds change VSEARCH_ref calls (169 vs 162 chimeras on mock-4 HMPMockV1.1.Even1); on Duckweed all builds
+  agree. The truth-layer searches give the same hits with this binary and vsearch 2.29.4 (129,846 hits, 18 replicates,
+  6 platform/marker groups). `--vsearch` selects another executable.
+- **ChimeraSlayer_orig.** Its final verdict (ChimeraPhyloChecker) uses an unseeded bootstrap, so an ASV whose
+  support is near the 90% cutoff can change between runs (Duckweed: 1 of 483 ASVs).
 - **Pinned versions:**
   - mothur 1.48.0, the paper's version. With 1.48.5, `chimera.uchime` against a reference fails;
   - BLAST+ 2.9.0 for the original ChimeraSlayer. conda's `blast-legacy` 2.2.26 changes some calls;
@@ -504,7 +524,7 @@ R/                 DADA2, config, mothur export, primer check
 lib/               demultiplexing, truth, chimera tools, metrics and diversity (Python), plots and alpha / beta diversity (R),
                    SILVA contaminant database builder
 third_party/CATCh/ bundled CATCh, WEKA, models, DECIPHER reference (GPL, see below)
-data/              Duckweed reads, mock-4/5 download script and sample sheets, mock references
+data/              Duckweed reads, mock-4/5 DADA2 output, download script and sample sheets, mock references
 reproduce/         configs, run scripts and expected results of the benchmark data sets
 revision/          editor-revision analyses and figure scripts, test data and reproducibility test (revision/README.md)
 examples/          config template
