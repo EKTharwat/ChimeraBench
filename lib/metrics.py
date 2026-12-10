@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Metrics layer: chimera-detection performance of every tool against the seq.error truth, as in the benchmark.
 
-  metrics.py study --study-dir <out>/<study> --ref <truth_ref> --platform illumina|pacbio [--marker 16S|18S]
+  metrics.py study --study-dir <out>/<study> --ref <truth_ref> --platform illumina|pacbio|iontorrent|nanopore [--marker 16S|18S|ITS]
                    [--bins divergence=4,error_rate=4,chimeric_range=5]
   metrics.py run   --out-dir <out>/Metrics_All --studies <out>/<s1> <out>/<s2> ...   (same options)
 
@@ -42,7 +42,7 @@ from Bio.Seq import Seq
 
 import metrics_stats as S
 
-DENOVO = ["DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "Bellerophon", "CATCh"]
+DENOVO = ["DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "CATCh"]
 METRICS = ["Sensitivity", "Specificity", "Accuracy", "Precision", "F1"]
 HARD = ["Sens_HardDivergence", "Sens_HardErrorRate", "Sens_HardChimericRange",
         "Sens_HardChallenges_Union", "Sens_NonChallenging"]
@@ -56,11 +56,13 @@ HARD_BINS = {"divergence": (4, 0, "Sens_HardDivergence"), "error_rate": (5, -1, 
 BIN_SPEC = {"st42": {("pacbio", "16S"): {"divergence": 4, "error_rate": 5, "chimeric_range": 5},
                      ("illumina", "16S"): {"divergence": 4, "error_rate": "m", "chimeric_range": 5},
                      ("illumina", "18S"): {"divergence": 5, "error_rate": "m", "chimeric_range": 5},
-                     ("pacbio", "18S"): {"divergence": 5, "error_rate": "m", "chimeric_range": 5}},
+                     ("pacbio", "18S"): {"divergence": 5, "error_rate": "m", "chimeric_range": 5},
+                     ("illumina", "ITS"): {"divergence": 5, "error_rate": "m", "chimeric_range": 5}},   # ITS: as 18S
             "lineplot": {("pacbio", "16S"): {"divergence": 4, "error_rate": 4, "chimeric_range": 5},
                          ("illumina", "16S"): {"divergence": 4, "error_rate": "m", "chimeric_range": 4},
                          ("illumina", "18S"): {"divergence": 5, "error_rate": "q", "chimeric_range": 4},
-                         ("pacbio", "18S"): {"divergence": 5, "error_rate": "q", "chimeric_range": 4}}}
+                         ("pacbio", "18S"): {"divergence": 5, "error_rate": "q", "chimeric_range": 4},
+                         ("illumina", "ITS"): {"divergence": 5, "error_rate": "q", "chimeric_range": 4}}}
 
 
 # ---------------------------------------------------------------- divergence (SeqError_Divergence.py)
@@ -162,6 +164,11 @@ def sample_table(study_dir, sn, ref, aligner):
                        "error_rate": pd.to_numeric(summ["error"], errors="coerce").values})
     ab = read_abundance(f"{study_dir}/{sn}/{sn}_prechim.count_table")
     df["abundance"] = df["ASV"].map(ab)
+    tc = f"{study_dir}/Truth_Corrected/{sn}/truth.tsv"
+    if os.path.exists(tc):   # truth-correction layer: chimera / non-chimera labels, excluded ASVs dropped
+        t = pd.read_csv(tc, sep="\t", dtype=str).set_index("Query_ID")["Truth"]
+        df = df[df.ASV.isin(t.index[t.isin(["chimera", "non-chimera"])])].copy()
+        df["truth"] = (df.ASV.map(t) == "chimera").astype(int)
     df.loc[df.truth == 0, "error_rate"] = None
     seqs = read_fasta(f"{study_dir}/{sn}/{sn}_prechim.fasta")
     chi = pd.read_csv(f"{tdir}/{sn}_prechim.error.chimera", sep="\t", dtype=str)
@@ -443,8 +450,8 @@ def main():
     ap.add_argument("--ref", help="truth reference fasta (study mode)")
     ap.add_argument("--refs", nargs="+", help="truth reference per study, same order as --studies (run mode)")
     ap.add_argument("--out-dir")
-    ap.add_argument("--platform", default="pacbio", choices=["illumina", "pacbio"])
-    ap.add_argument("--marker", default="16S", choices=["16S", "18S"])
+    ap.add_argument("--platform", default="pacbio", choices=["illumina", "pacbio", "iontorrent", "nanopore"])
+    ap.add_argument("--marker", default="16S", choices=["16S", "18S", "ITS"])
     ap.add_argument("--bins", default="NA", help="bin counts, e.g. divergence=4,error_rate=5,chimeric_range=5 "
                                                  "(m = 5 bins with 4+5 merged)")
     ap.add_argument("--min-bin-n", type=int, default=10, help="merge bins with fewer truth chimeras (default 10)")
@@ -454,6 +461,7 @@ def main():
                                                       "(NA = none; '_' stands for a space)")
     ap.add_argument("--plots", default="yes", choices=["yes", "no"])
     a = ap.parse_args()
+    a.platform = {"iontorrent": "illumina", "nanopore": "pacbio"}.get(a.platform, a.platform)   # short- / long-read challenge bins
     bins = {}
     if a.bins not in ("NA", ""):
         for kv in a.bins.split(","):

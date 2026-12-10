@@ -7,8 +7,8 @@
 #   bash reproduce/run_duckweed.sh [out_dir] [threads]      # default: reproduce/output_duckweed, 8 threads
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-OUT="${1:-reproduce/output_duckweed}"; THREADS="${2:-8}"
+OUT="${1:-reproduce/output_duckweed}"; THREADS="${2:-8}"; JOBS="${3:-1}"
 (cd data/duckweed && md5sum -c --quiet MD5SUMS) || { echo "ERROR: data/duckweed reads do not match MD5SUMS" >&2; exit 1; }
 ./chimerabench --input data --studies duckweed --config reproduce/config_duckweed.tsv --out "$OUT" \
-  --chimera --threads "$THREADS"
+  --chimera --threads "$THREADS" --jobs "$JOBS"
 python3 reproduce/compare_expected.py "$OUT" reproduce/expected/duckweed duckweed

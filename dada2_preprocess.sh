@@ -20,20 +20,23 @@
 # =============================================================================
 set -uo pipefail
 PIPE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="1.0.0"
+VERSION="2.0.0"
 source "$PIPE_DIR/lib/demux.sh"
 source "$PIPE_DIR/lib/truth.sh"
+source "$PIPE_DIR/lib/truth_correct.sh"
 source "$PIPE_DIR/lib/chimera.sh"
+source "$PIPE_DIR/lib/nanopore_otu.sh"
 METRICS_PY="$PIPE_DIR/lib/metrics.py"
 # metrics layer for one study: on when metrics != no and both truth and chimera layers are set
 metrics_on() { [[ $(pget "$1" metrics) != no && $(pget "$1" truth_ref) != NA && $(pget "$1" chimera_tools) != NA ]]; }
 DIVERSITY_PY="$PIPE_DIR/lib/diversity.py"
 # diversity layer for one study: on when diversity != no and both truth and chimera layers are set
 diversity_on() { [[ $(pget "$1" diversity) != no && $(pget "$1" truth_ref) != NA && $(pget "$1" chimera_tools) != NA ]]; }
-# contaminant database: diversity_db, or (auto) SILVA 138.2 prokaryotes for 16S, eukaryotes for 18S (./install.sh)
+# contaminant database: diversity_db, or (auto) SILVA 138.2 prokaryotes for 16S, eukaryotes for 18S, UNITE for ITS (./install.sh)
 diversity_db() { local db; db=$(pget "$1" diversity_db)
-  if [[ $db == auto ]]; then [[ $(pget "$1" metrics_marker) == 18S ]] && db="$PIPE_DIR/refs/silva_138.2_euk" \
-    || db="$PIPE_DIR/refs/silva_138.2_prok"; fi
+  if [[ $db == auto ]]; then case $(pget "$1" metrics_marker) in
+      18S) db="$PIPE_DIR/refs/silva_138.2_euk" ;; ITS) db="$PIPE_DIR/refs/unite_its" ;;   # UNITE BLAST db (refs/download_truth_db.sh)
+      *) db="$PIPE_DIR/refs/silva_138.2_prok" ;; esac; fi
   echo "$db"; }
 
 usage() { cat <<EOF
@@ -66,6 +69,12 @@ Options:
                    metrics_bin_rule st42|lineplot, metrics_drop_asvs, metrics_plots, technology
                    (z-tests across technologies, run level)
   --threads N      threads for DADA2 / cutadapt                 (default: 8)
+  --jobs N         samples run in parallel in the truth-correction and chimera layers; each sample's tools
+                   get threads/N threads                       (default: 1)
+  --truth-correct  truth-correction layer (paper revision): Schloss/Quince MAFFT 98.65% rules label each ASV
+                   chimera / non-chimera / excluded (contaminant, unresolved); chimera tools and metrics then use
+                   chimera + non-chimera ASVs only. Needs truth_ref, mafft and the databases of
+                   refs/download_truth_db.sh (or CHIMERABENCH_TRUTH_DB)
   --studies LIST   comma-separated subset of config studies     (default: all)
   --force          re-run studies that already have output      (default: skip them)
   --keep-work      keep <out>/<study>/_work (trimmed/filtered fastq)
@@ -87,7 +96,7 @@ EOF
 }
 
 INPUT=""; CONFIG=""; OUT=""; USEARCH="usearch"; MOTHUR="mothur"; VSEARCH="vsearch"
-CS_DIR="$PIPE_DIR/third_party/microbiomeutil-r20110519"; THREADS=8; STUDIES=""; FORCE=0; KEEP=0; CHECK_ONLY=0
+CS_DIR="$PIPE_DIR/third_party/microbiomeutil-r20110519"; THREADS=8; JOBS=1; TRUTH_CORRECT=0; STUDIES=""; FORCE=0; KEEP=0; CHECK_ONLY=0
 SETS=()   # --set k=v arguments forwarded to every R/config.R call
 while [[ $# -gt 0 ]]; do case "$1" in
   --input) INPUT="$2"; shift 2;;     --config) CONFIG="$2"; shift 2;;   --out) OUT="$2"; shift 2;;
@@ -96,6 +105,8 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --version) echo "$VERSION"; exit 0;;
   -h|--help) usage; exit 0;;
   --mothur) MOTHUR="$2"; shift 2;;
+  --jobs) JOBS="$2"; shift 2;;
+  --truth-correct) TRUTH_CORRECT=1; shift;;
   --chimera) SETS+=(--set "chimera_tools=all"); shift;;
   --microbiomeutil) CS_DIR="$2"; shift 2;;
   --truth-ref|--truth_ref)   # relative to the current directory on the command line
@@ -168,7 +179,14 @@ run_truth() { local s="$1" params="$OUT/$1/params_used.tsv"
 run_chimera() { local s="$1" params="$OUT/$1/params_used.tsv"
   [[ $(pget "$params" chimera_tools) == NA ]] && return 0
   printf 'vsearch_version\t%s\n' "$("$VSEARCH" --version 2>&1 | head -1)" >> "$params"
-  chimera_study "$s" "$OUT/$s" "$params" "$THREADS" "$OUT"; }
+  local thr=$(( THREADS / JOBS )); (( thr < 1 )) && thr=1
+  CHIM_JOBS=$JOBS chimera_study "$s" "$OUT/$s" "$params" "$thr" "$OUT"; }
+
+# truth-correction layer (Schloss/Quince MAFFT 98.65%), with --truth-correct and a truth reference
+run_truth_correct() { local s="$1" params="$OUT/$1/params_used.tsv" m
+  [[ $TRUTH_CORRECT == 1 && $(pget "$params" truth_ref) != NA ]] || return 0
+  m=$(pget "$params" metrics_marker); [[ $m == NA || -z $m ]] && m=16S
+  truth_correct_study "$OUT/$s" "$(truth_ref_path "$params" "$s")" "$m" "$JOBS"; }
 
 metrics_args() { local b; b=$(pget "$1" metrics_bins)
   printf '%s\n' --platform "$(pget "$1" platform)" --marker "$(pget "$1" metrics_marker)" \
@@ -239,8 +257,8 @@ run_study() {
     if [[ "$plat" == illumina ]]; then printf '%s\t%s\t%s\n' "$sn:R2:rev" "$r2" "$pr" >> "$jobs"
     else printf '%s\t%s\t%s\n' "$sn:R1:rev" "$r1" "$pr" >> "$jobs"; fi
   done < "$man"
-  # Illumina: primer must start at base 1 (-stripleft); PacBio: anywhere in the first 100 bp (removePrimers)
-  local win=0 where="at read start"; [[ "$plat" == pacbio ]] && { win=100; where="in first 100 bp"; }
+  # Illumina: primer must start at base 1 (-stripleft); PacBio / Ion Torrent: anywhere in the first 100 bp
+  local win=0 where="at read start"; [[ "$plat" == pacbio || "$plat" == iontorrent ]] && { win=100; where="in first 100 bp"; }
   { printf 'sample\tread\tprimer_name\tfile\tprimer\tpct_reads_with_primer\n'
     Rscript "$PIPE_DIR/R/primer_check.R" --batch "$jobs" --window "$win" | awk -F'\t' 'BEGIN{OFS="\t"}{split($1,a,":"); print a[1],a[2],a[3],$2,$3,$4}'
   } > "$sout/primer_check.tsv" || return 1
@@ -293,12 +311,19 @@ run_study() {
   done < "$man"
 
   # 4. DADA2 + mothur export
+  if [[ "$plat" == nanopore ]]; then   # Nanopore: OTU / consensus clustering (lib/nanopore_otu.sh), not DADA2
+    echo "-- Nanopore OTU route (chopper + vsearch consensus clustering)"
+    nanopore_otu_study "$s" "$manifest" "$params" "$sout" "$THREADS" || return 1
+  else
   echo "-- DADA2"
   Rscript "$PIPE_DIR/R/dada2_run.R" --study "$s" --manifest "$manifest" --params "$params" \
           --out "$sout" --threads "$THREADS" || return 1
+  fi
   [[ $KEEP == 1 ]] || rm -rf "$sout/_work"
   # 5. truth (mothur seq.error), when truth_ref is set
   run_truth "$s" || return 1
+  # 5b. truth correction: every chimera tool then sees chimera + non-chimera ASVs only
+  run_truth_correct "$s" || return 1
   # 6. chimera detection tools, when chimera_tools is set
   run_chimera "$s" || return 1
   # 7. metrics, when both truth and chimera layers ran
@@ -322,6 +347,14 @@ for s in "${RUN_STUDIES[@]}"; do
       echo "[$s] running truth layer on existing output ... (log: $sout/truth.log)"
       if run_truth "$s" > >(tee "$sout/truth.log" | grep -E '^(--|WARNING| {5})') 2> >(tee -a "$sout/truth.log" >&2); then
         status=skipped+truth; else status=truth_failed; n_fail=$((n_fail + 1)); fi
+      wait
+    fi
+    # truth correction on the existing output, if requested and not done yet
+    if [[ $TRUTH_CORRECT == 1 && $(pget "$OUT/.params_$s.tsv" truth_ref) != NA && ! -f "$sout/Truth_Corrected/truth_correction_summary.tsv" ]]; then
+      cp "$OUT/.params_$s.tsv" "$sout/params_used.tsv"
+      echo "[$s] running truth correction on existing output ... (log: $sout/truth_correct.log)"
+      if run_truth_correct "$s" > >(tee "$sout/truth_correct.log" | grep -E '^(--|WARNING| {5})') 2> >(tee -a "$sout/truth_correct.log" >&2); then
+        status="$status+truth_correct"; else status=truth_correct_failed; n_fail=$((n_fail + 1)); fi
       wait
     fi
     # chimera layer on the existing DADA2 output, if requested and not done yet
@@ -357,7 +390,7 @@ for s in "${RUN_STUDIES[@]}"; do
     status=ok; [[ $CHECK_ONLY == 1 ]] && status=checked
   else status=failed; n_fail=$((n_fail + 1)); echo "[$s] FAILED - see $sout/dada2.log" >&2; fi
   wait
-  n=0; for d_ in "$sout"/*/; do case "$(basename "$d_")" in _work|demultiplexed|Truth|chimera_calls|Metrics|Diversity) ;; *) [[ -d "$d_" ]] && n=$((n + 1)) ;; esac; done
+  n=0; for d_ in "$sout"/*/; do case "$(basename "$d_")" in _work|demultiplexed|Truth|Truth_Corrected|chimera_calls|Metrics|Diversity) ;; *) [[ -d "$d_" ]] && n=$((n + 1)) ;; esac; done
   printf '%s\t%s\t%s\t%s\n' "$s" "$status" "$n" "$sout/dada2.log" >> "$SUMMARY"
 done
 # run-level metrics: two-stage average (replicate -> study -> mean of studies) over the studies of each

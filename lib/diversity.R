@@ -10,7 +10,7 @@ args <- commandArgs(trailingOnly = TRUE); d <- args[1]; PLOTS <- length(args) < 
 m <- read.delim(file.path(d, "abundance_master.tsv"), row.names = 1, check.names = FALSE)
 m <- m[!grepl(":", rownames(m)), , drop = FALSE]
 if (!nrow(m)) { message("no mock-species rows: no diversity statistics"); quit(save = "no", status = 0) }
-DENOVO <- c("DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "Bellerophon", "CATCh")
+DENOVO <- c("DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "CATCh")
 samp <- data.frame(col = colnames(m), caller = sub("\\|.*", "", colnames(m)), sample = sub("^[^|]*\\|", "", colnames(m)),
                    stringsAsFactors = FALSE)
 tools <- setdiff(unique(samp$caller), "Truth")

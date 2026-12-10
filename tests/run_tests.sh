@@ -58,12 +58,12 @@ else
   echo "  SKIP  truth layer tests (mothur not runnable: $MOTHUR)"
 fi
 
-echo "== chimera + metrics layers (all 19 tools on the PacBio fixture; it has no true chimeras: edge case)"
+echo "== chimera + metrics layers (all 17 tools on the PacBio fixture; it has no true chimeras: edge case)"
 if [[ -f refs/silva.gold.align && -d third_party/microbiomeutil-r20110519/ChimeraSlayer ]] && command -v vsearch >/dev/null \
    && "$MOTHUR" --version >/dev/null 2>&1; then
   run chimera_metrics_run bash -c "./chimerabench --input '$D/pacbio' --config '$T/pb.tsv' --out '$T/out_pb' --threads 4 \
       --mothur '$MOTHUR' --truth-ref '$T/pb_ref.fasta' --chimera | grep -q 'skipped+chimera+metrics'"
-  run chimera_all_tools_ok bash -c "[[ \$(awk -F'\t' 'NR>1 && \$6==\"OK\"' '$T/out_pb/pbS/chimera_summary.tsv' | wc -l) == 38 ]]"
+  run chimera_all_tools_ok bash -c "[[ \$(awk -F'\t' 'NR>1 && \$6==\"OK\"' '$T/out_pb/pbS/chimera_summary.tsv' | wc -l) == 34 ]]"
   run metrics_tables bash -c "for f in summary per_replicate study_average bin_sensitivity ztest_bins ztest_tools; do
       [[ -f '$T/out_pb/pbS/Metrics/'\$f.tsv ]] || exit 1; done; [[ -s '$T/out_pb/pbS/Metrics/metrics.xlsx' ]]"
   # diversity layer on the existing output, with a small contaminant database (the fixture reference, SILVA-style)

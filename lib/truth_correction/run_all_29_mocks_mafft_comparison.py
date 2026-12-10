@@ -22,7 +22,7 @@ R = os.environ.get("CHIMERABENCH_TRUTH_DATA", "/media/bioinformatics/HDD/CATCH_2
 OUT = f"{R}/Paper/Mocks_Truth"
 REF_ROOT = f"{OUT}/Reference_Fasta_Corrected"
 SE_MAFFT_ROOT = f"{OUT}/SeqError_Corrected/MAFFT_AllASVs"
-MOTHUR = "/home/bioinformatics/Engy/mothur/mothur"
+MOTHUR = os.environ.get("MOTHUR", "mothur")
 
 
 def load_fasta(path):

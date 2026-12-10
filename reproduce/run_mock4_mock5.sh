@@ -8,12 +8,12 @@
 #   bash reproduce/run_mock4_mock5.sh [out_dir] [threads]   # default: reproduce/output_mock4_mock5, 8 threads
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-OUT="${1:-reproduce/output_mock4_mock5}"; THREADS="${2:-8}"
+OUT="${1:-reproduce/output_mock4_mock5}"; THREADS="${2:-8}"; JOBS="${3:-1}"
 for m in mock4 mock5; do for r in forward reverse index; do
   [[ -s "data/mock4_mock5/$m/mock-$r-read.fastq.gz" ]] || {
     echo "ERROR: data/mock4_mock5/$m/mock-$r-read.fastq.gz missing: run bash data/mock4_mock5/download_mockrobiota.sh" >&2
     exit 1; }
 done; done
 ./chimerabench --input data/mock4_mock5 --config reproduce/config_mock4_mock5.tsv --out "$OUT" \
-  --chimera --threads "$THREADS"
+  --chimera --threads "$THREADS" --jobs "$JOBS"
 python3 reproduce/compare_expected.py "$OUT" reproduce/expected/mock4_mock5 mock4 mock5

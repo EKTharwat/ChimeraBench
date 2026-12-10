@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DENOVO = ["DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "Bellerophon", "CATCh"]
+DENOVO = ["DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "CATCh"]
 PS = 0.5   # pseudo-count (per million) of the log2 fold change, as in the benchmark
 
 
@@ -119,6 +119,10 @@ def classify_sample(study_dir, study, sn, refdb, db, tax, genera, a):
     counts = read_counts(f"{study_dir}/{sn}/{sn}_prechim.count_table")
     summ = pd.read_csv(f"{study_dir}/Truth/{sn}/{sn}_prechim.error.summary", sep="\t", dtype=str)
     truth = set(summ.loc[pd.to_numeric(summ["numparents"], errors="coerce") == 2, "query"].astype(str))
+    tc = f"{study_dir}/Truth_Corrected/{sn}/truth.tsv"
+    if os.path.exists(tc):   # truth-correction layer labels
+        t = pd.read_csv(tc, sep="\t", dtype=str)
+        truth = set(t.Query_ID[t.Truth == "chimera"])
     calls = pd.read_csv(f"{study_dir}/chimera_calls/{sn}_calls.tsv", sep="\t", dtype=str).set_index("ASV")
     asvs = list(read_fasta(seqs_f))
     ref_hit = blast_best(seqs_f, refdb, 90, a.threads)

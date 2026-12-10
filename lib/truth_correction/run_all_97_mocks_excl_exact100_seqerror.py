@@ -27,8 +27,8 @@ from run_all_29_mocks_mafft_comparison import load_fasta
 from run_all_97_mocks_mafft import collect_all_738_replicates
 from filter_all_97_mocks_contaminants_and_write_tables import load_chim_info
 
-MOTHUR = "/home/bioinformatics/Engy/mothur/mothur"
-VSEARCH = f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch"
+MOTHUR = os.environ.get("MOTHUR", "mothur")
+VSEARCH = os.environ.get("VSEARCH", f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch")
 
 
 def find_exact100_matches(qfa, ref_fa):

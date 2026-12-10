@@ -51,7 +51,7 @@ SCRIPTS_DIR = f"{SCHLOSS_DIR}/scripts"
 SUMM_DIR = f"{SCHLOSS_DIR}/summaries_MAFFT_9865"
 OUT_FT_ROOT = f"{SCHLOSS_DIR}/Feature_Tables_SchlossGuide_MAFFT_9865"
 SE_ROOT = f"{SCHLOSS_DIR}/seq.error_MAFFT_SchlossGuide"
-VSEARCH = f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch"
+VSEARCH = os.environ.get("VSEARCH", f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch")
 
 CONTAM_CUTOFF = 98.65
 MOCKREF_MAX_ID = 99.0

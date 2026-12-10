@@ -24,7 +24,7 @@ from compute_mocks_inventory_and_raw_seqerror import infer_amplicon_and_region
 from prepare_all_97_complete_references import plat_folder
 from run_all_29_mocks_mafft_comparison import load_fasta
 
-MOTHUR = "/home/bioinformatics/Engy/mothur/mothur"
+MOTHUR = os.environ.get("MOTHUR", "mothur")
 
 
 def find_orig_fasta(sample_name, truth_path, fasta_map):

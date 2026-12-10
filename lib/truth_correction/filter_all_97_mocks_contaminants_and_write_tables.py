@@ -43,7 +43,7 @@ sys.path.insert(0, OUT)
 from run_all_29_mocks_mafft_comparison import load_fasta
 from run_all_97_mocks_mafft import collect_all_738_replicates
 
-VSEARCH = f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch"
+VSEARCH = os.environ.get("VSEARCH", f"{R}/Tools_New/vsearch-2.29.4-linux-x86_64/bin/vsearch")
 
 DBS_BY_AMP = {
     "16S": {
@@ -62,6 +62,16 @@ DBS_BY_AMP = {
     },
 }
 RDP_TAX = f"{R}/Scripts/trainset19_072023.rdp/trainset19_072023.rdp.tax"
+# ChimeraBench: public databases from one folder (refs/download_truth_db.sh), same files as the paper
+TDB = os.environ.get("CHIMERABENCH_TRUTH_DB")
+if TDB:
+    DBS_BY_AMP = {
+        "16S": {"SILVA": f"{TDB}/silva_138_2_prok.fasta", "RDP": f"{TDB}/trainset19_072023.rdp.fasta",
+                "GG2": f"{TDB}/gg2_2024.09.fasta", "RefSeq": f"{TDB}/16S_ribosomal_RNA.fasta"},
+        "18S": {"SILVA": f"{TDB}/silva_138_2_euk.fasta", "RefSeq": f"{TDB}/18S_fungal_sequences.fasta"},
+        "ITS": {"UNITE": f"{TDB}/unite_euk2_v10.fasta", "RefSeq": f"{TDB}/ITS_RefSeq_Fungi.fasta"},
+    }
+    RDP_TAX = f"{TDB}/trainset19_072023.rdp.tax"
 
 STOP_WORDS = {
     "bacterium", "uncultured", "strain", "partial", "complete", "sequence",
@@ -79,7 +89,7 @@ def vsearch_best(qfa, db_fa, min_id="0.995"):
     subprocess.run([
         VSEARCH, "--usearch_global", qfa, "--db", db_fa,
         "--id", min_id, "--query_cov", "1.0", "--strand", "both",
-        "--maxaccepts", "25", "--maxrejects", "200", "--threads", "12",
+        "--maxaccepts", "25", "--maxrejects", "200", "--threads", os.environ.get("CHIMERABENCH_THREADS", "12"),
         "--userout", out, "--userfields", "query+target+id+qcov+qstrand",
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with open(out) as f:

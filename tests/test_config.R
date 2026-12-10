@@ -34,7 +34,7 @@ expect_err(c(paste0(hdr, "\ttrunclen"), "ill\tillumina\tACGT\tACGT\t10"), "Unkno
 expect_err(c(paste0(hdr, "\tdemultiplex"), "pb\tpacbio\tACGT\tACGT\tyes"), "lima")
 expect_err(c(hdr, "ill\tillumina\tACGTZ\tACGT"), "IUPAC")
 expect_err(c(hdr, "missing\tillumina\tACGT\tACGT"), "not found")
-expect_err(c(hdr, "ill\tnanopore\tACGT\tACGT"), "platform")
+expect_err(c(hdr, "ill\tsanger\tACGT\tACGT"), "platform")
 expect_err(c(paste0(hdr, "\tdemultiplex"), "dmx\tillumina\tACGT\tACGT\tyes"), "barcode_file")
 expect_err(c(paste0(hdr, "\tmax_ee"), "ill\tillumina\tACGT\tACGT\t2"), "max_ee")
 expect_err(c(paste0(hdr, "\ttruncF"), "ill\tillumina\tACGT\tACGT\tabc"), "truncF")

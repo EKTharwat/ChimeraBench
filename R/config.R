@@ -9,7 +9,8 @@
 #   Rscript R/config.R get      --config F --study S       -> key<TAB>value, every resolved parameter
 #   any command also takes  --set key=value  (repeatable): overrides that column for every study
 
-# default per column: list(illumina = , pacbio = ). "PRIMER_LEN" is resolved from the primer.
+# default per column: list(illumina = , pacbio = ); iontorrent / nanopore columns are added below.
+# "PRIMER_LEN" is resolved from the primer.
 CONFIG_DEFAULTS <- list(
   study            = c(illumina = NA,          pacbio = NA),
   platform         = c(illumina = NA,          pacbio = NA),
@@ -69,10 +70,30 @@ CONFIG_DEFAULTS <- list(
   diversity_contam_id   = c(illumina = "90",   pacbio = "90"),
   technology       = c(illumina = "NA",        pacbio = "NA")
 )
-CHIMERA_TOOLS <- c("DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "Bellerophon", "CATCh",
-                   "UCHIME_ref", "ChimeraSlayer_ref", "ChimeraSlayer_orig", "VSEARCH_ref",
+CHIMERA_TOOLS <- c("DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "CATCh",
+                   "UCHIME_ref", "ChimeraSlayer_orig", "VSEARCH_ref",
                    "UCHIME2_balanced", "UCHIME2_high_confidence", "UCHIME2_specific", "UCHIME2_sensitive",
                    "UCHIME2_denoised", "CATCh_ref", "DECIPHER")
+# iontorrent (single-end, one fastq per sample): illumina defaults except these (paper 04_DADA2_IonTorrent.R:
+# no truncLen, maxEE 2, minLen 50, HOMOPOLYMER_GAP_PENALTY -1, BAND_SIZE 32, pool pseudo; primers by cutadapt
+# linked F...rc(R), --revcomp, --discard-untrimmed; remove_primers = no for reads deposited primer-free)
+IONTORRENT_DEFAULTS <- c(barcode_location = "NA", barcode_rc = "NA", demux_errors = "NA",
+                         remove_primers = "yes", orient = "TRUE", strip_fwd = "NA", strip_rev = "NA",
+                         truncF = "NA", truncR = "NA", max_ee = "2", min_len = "50", max_len = "NA",
+                         min_overlap = "NA", max_mismatch = "NA", band_size = "32", homopolymer_gap = "-1",
+                         pool = "pseudo")
+# nanopore: not run through DADA2 -> DADA2/filter columns default NA, the rest as pacbio
+NANOPORE_NA <- c("barcode_location", "barcode_rc", "demux_errors", "remove_primers", "primer_max_mismatch",
+                 "primer_allow_indels", "orient", "strip_fwd", "strip_rev", "truncF", "truncR", "max_ee",
+                 "trunc_q", "min_q", "max_n", "min_len", "max_len", "rm_phix", "min_overlap", "max_mismatch",
+                 "error_model", "learn_nbases", "band_size", "omega_a", "homopolymer_gap", "pool",
+                 "chimera_method", "chimera_min_fold")
+CONFIG_DEFAULTS <- setNames(lapply(names(CONFIG_DEFAULTS), function(col) {
+  d <- CONFIG_DEFAULTS[[col]]
+  c(d, iontorrent = if (col %in% names(IONTORRENT_DEFAULTS)) IONTORRENT_DEFAULTS[[col]] else d[["illumina"]],
+    nanopore = if (col %in% NANOPORE_NA) NA else d[["pacbio"]])
+}), names(CONFIG_DEFAULTS))
+PLATFORMS <- c("illumina", "pacbio", "iontorrent", "nanopore")
 REQUIRED_COLS <- c("study", "platform", "primer_fwd", "primer_rev")
 IUPAC <- "^[ACGTRYSWKMBDHVN]+$"
 
@@ -109,14 +130,12 @@ study_params <- function(cfg, study) {
   out <- vapply(names(CONFIG_DEFAULTS), function(col) {
     v <- row[[col]]
     if (!is_blank(v)) return(v)
-    d <- CONFIG_DEFAULTS[[col]][[if (plat %in% c("illumina", "pacbio")) plat else "illumina"]]
+    d <- CONFIG_DEFAULTS[[col]][[if (plat %in% PLATFORMS) plat else "illumina"]]
     if (identical(d, "PRIMER_LEN"))
       d <- as.character(nchar(if (col == "strip_fwd") row$primer_fwd else row$primer_rev))
     if (is.na(d)) "NA" else d
   }, character(1))
-  out[["demultiplex"]] <- tolower(out[["demultiplex"]])
-  out[["remove_primers"]] <- tolower(out[["remove_primers"]])
-  out[["error_model"]] <- tolower(out[["error_model"]])
+  for (k in c("demultiplex", "remove_primers", "error_model")) if (out[[k]] != "NA") out[[k]] <- tolower(out[[k]])
   out
 }
 
@@ -134,9 +153,10 @@ validate_config <- function(cfg, input_dir) {
     if (is_blank(s)) { errs <- c(errs, "Empty study name"); next }
     row <- cfg[cfg$study == s, , drop = FALSE][1, ]
     for (col in REQUIRED_COLS) if (is_blank(row[[col]])) add(s, "required column '", col, "' is empty")
-    if (!row$platform %in% c("illumina", "pacbio")) {
-      add(s, "platform must be 'illumina' or 'pacbio', got '", row$platform, "'"); next
+    if (!row$platform %in% PLATFORMS) {
+      add(s, "platform must be one of ", paste(PLATFORMS, collapse = "|"), ", got '", row$platform, "'"); next
     }
+    ont <- row$platform == "nanopore"   # no DADA2 step: unset DADA2 columns are not checked
     for (pc in c("primer_fwd", "primer_rev"))
       if (!is_blank(row[[pc]]) && !grepl(IUPAC, row[[pc]]))
         add(s, pc, " has non-IUPAC characters: ", row[[pc]])
@@ -149,9 +169,10 @@ validate_config <- function(cfg, input_dir) {
       add(s, col, " must be numeric, got '", p[[col]], "'")
     ee <- strsplit(p[["max_ee"]], ",")[[1]]
     n_ee <- if (row$platform == "illumina") 2 else 1
-    if (length(ee) != n_ee || any(is.na(suppressWarnings(as.numeric(ee)))))
+    if (!(ont && p[["max_ee"]] == "NA") &&
+        (length(ee) != n_ee || any(is.na(suppressWarnings(as.numeric(ee))))))
       add(s, "max_ee must be ", if (n_ee == 2) "two numbers 'F,R' (e.g. 2,2)" else "one number", " for ", row$platform)
-    if (!tolower(p[["pool"]]) %in% c("none", "pseudo", "true"))
+    if (!(ont && p[["pool"]] == "NA") && !tolower(p[["pool"]]) %in% c("none", "pseudo", "true"))
       add(s, "pool must be none|pseudo|true")
     for (col in lgl_cols) if (p[[col]] != "NA" && !toupper(p[[col]]) %in% c("TRUE", "FALSE"))
       add(s, col, " must be TRUE|FALSE")
@@ -159,7 +180,7 @@ validate_config <- function(cfg, input_dir) {
       add(s, "min_len (", p[["min_len"]], ") > max_len (", p[["max_len"]], ")")
     if (p[["omega_a"]] != "NA" && !is.na(suppressWarnings(as.numeric(p[["omega_a"]]))) &&
         !(as.numeric(p[["omega_a"]]) > 0 && as.numeric(p[["omega_a"]]) < 1)) add(s, "omega_a must be in (0,1)")
-    if (!p[["chimera_method"]] %in% c("consensus", "pooled", "per-sample"))
+    if (!(ont && p[["chimera_method"]] == "NA") && !p[["chimera_method"]] %in% c("consensus", "pooled", "per-sample"))
       add(s, "chimera_method must be consensus|pooled|per-sample")
     if (!p[["demultiplex"]] %in% c("yes", "no")) add(s, "demultiplex must be yes|no")
     if (row$platform == "pacbio") {
@@ -168,6 +189,12 @@ validate_config <- function(cfg, input_dir) {
       if (p[["demultiplex"]] == "yes")
         add(s, "demultiplex=yes is not supported for PacBio; demultiplex with lima / SMRT Link first")
     }
+    if (row$platform == "iontorrent") {
+      if (!p[["error_model"]] %in% c("loess", "noqual", "pacbio")) add(s, "error_model must be loess|noqual|pacbio")
+      if (!p[["remove_primers"]] %in% c("yes", "no")) add(s, "remove_primers must be yes|no")
+      if (p[["demultiplex"]] == "yes") add(s, "demultiplex=yes is not supported for iontorrent; give one fastq per sample")
+    }
+    if (ont && p[["demultiplex"]] == "yes") add(s, "demultiplex=yes is not supported for nanopore")
     if (p[["truth_ref"]] != "NA") {
       tr <- resolve_barcode_file(p[["truth_ref"]], sdir)
       if (!file.exists(tr)) add(s, "truth_ref (reference fasta) not found: ", tr)
@@ -186,7 +213,7 @@ validate_config <- function(cfg, input_dir) {
     if (!p[["metrics"]] %in% c("auto", "yes", "no")) add(s, "metrics must be auto|yes|no")
     if (p[["metrics"]] == "yes" && (p[["truth_ref"]] == "NA" || p[["chimera_tools"]] == "NA"))
       add(s, "metrics=yes needs truth_ref and chimera_tools")
-    if (!p[["metrics_marker"]] %in% c("16S", "18S")) add(s, "metrics_marker must be 16S|18S")
+    if (!p[["metrics_marker"]] %in% c("16S", "18S", "ITS")) add(s, "metrics_marker must be 16S|18S|ITS")
     if (p[["metrics_bins"]] != "NA" &&
         !grepl("^((divergence|error_rate|chimeric_range)=([1-9][0-9]*|m|q|t))(,(divergence|error_rate|chimeric_range)=([1-9][0-9]*|m|q|t))*$",
                p[["metrics_bins"]]))

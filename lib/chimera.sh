@@ -15,8 +15,10 @@
 # Commands = the benchmark paper's (Technichal/Scripts DeNovo_Pipeline.sh, ChimeraRef_Ref.sh,
 # run_chimeraslayer_generic.sh, CATCh ChimeraFinder.R). <sample>.accnos lists the ASVs each tool calls chimeric.
 
-CHIM_DENOVO=(DADA2 VSEARCH UCHIME UCHIME3 ChimeraSlayer Perseus Bellerophon CATCh)
-CHIM_REF=(UCHIME_ref ChimeraSlayer_ref ChimeraSlayer_orig VSEARCH_ref
+# v2 tool set (paper revision): Bellerophon removed; reference ChimeraSlayer = original implementation (ChimeraSlayer_orig).
+# mothur's reference chimera.slayer runs only inside CATCh_ref (its ChimeraSlayer feature) and is not reported.
+CHIM_DENOVO=(DADA2 VSEARCH UCHIME UCHIME3 ChimeraSlayer Perseus CATCh)
+CHIM_REF=(UCHIME_ref ChimeraSlayer_orig VSEARCH_ref
           UCHIME2_balanced UCHIME2_high_confidence UCHIME2_specific UCHIME2_sensitive UCHIME2_denoised
           CATCh_ref DECIPHER)
 CHIM_ALL=("${CHIM_DENOVO[@]}" "${CHIM_REF[@]}")
@@ -56,10 +58,18 @@ chim_run_tool() {
   local tool="$1" sn="$2" fa="$3" ct="$4" D="$5" P="$CHIM_THREADS" b="$5/${2}_prechim" al log="$5/${2}.${1}.log"
   cp "$fa" "$b.fasta"; cp "$ct" "$b.count_table"
   case "$tool" in
-    DADA2)   # DADA2's removeBimeraDenovo calls (asv_chimera_mapping.csv), restricted to this sample's ASVs
+    DADA2)   # truth-only input: removeBimeraDenovo (consensus) rerun on it (paper revision; minFoldParentOverAbundance 1.5 short read, 3.5 long read)
+      if [[ ${CHIM_TRUTH_ONLY:-0} == 1 ]]; then
+        local mfp=1.5; [[ "$CHIM_PLATFORM" == pacbio || "$CHIM_PLATFORM" == nanopore ]] && mfp=3.5   # short read 1.5 (DADA2 default), long read 3.5
+        Rscript -e "suppressPackageStartupMessages(library(dada2)); fa <- Biostrings::readDNAStringSet('$b.fasta'); ct <- read.delim('$b.count_table');
+          st <- matrix(ct[[2]][match(names(fa), ct[[1]])], nrow = 1, dimnames = list('s', as.character(fa)));
+          nc <- removeBimeraDenovo(st, method = 'consensus', minFoldParentOverAbundance = $mfp, multithread = $P);
+          writeLines(names(fa)[!(as.character(fa) %in% colnames(nc))], '$D/$sn.accnos')" > "$log" 2>&1
+      else   # DADA2's own calls from the DADA2 step (asv_chimera_mapping.csv), restricted to this sample's ASVs
       awk -F, 'NR==FNR{if (FNR>1 && $6 ~ /Removed/) { gsub(/"/,"",$1); c[$1]=1 } next}
                /^>/{id=substr($1,2); if (id in c) print id}' "$CHIM_SOUT/asv_chimera_mapping.csv" "$b.fasta" > "$D/$sn.accnos"
-      echo "DADA2 removeBimeraDenovo (from the DADA2 step): $(wc -l < "$D/$sn.accnos") chimeras" > "$log" ;;
+      echo "DADA2 removeBimeraDenovo (from the DADA2 step): $(wc -l < "$D/$sn.accnos") chimeras" > "$log"
+      fi ;;
     VSEARCH)
       mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.vsearch(fasta=$b.fasta, count=$b.count_table, dereplicate=f, processors=$P, vsearch=$VSEARCH)" >/dev/null 2>&1
       cp "$b.denovo.vsearch.accnos" "$D/$sn.accnos" ;;
@@ -80,19 +90,11 @@ chim_run_tool() {
       cp "$b.perseus.accnos" "$D/$sn.accnos" ;;
     ChimeraSlayer)  # de novo: reference=self
       al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=${CHIM_SLAYER_NUMWANTED:-5}, processors=$P)" >/dev/null 2>&1
+      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, count=$b.count_table, reference=self, numwanted=${CHIM_SLAYER_NUMWANTED:-15}, processors=$P)" >/dev/null 2>&1
       cp "$b.slayer.accnos" "$D/$sn.accnos" ;;
-    Bellerophon)
-      al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.bellerophon(fasta=$b.align, filter=f)" >/dev/null 2>&1
-      cp "$b.bellerophon.accnos" "$D/$sn.accnos" ;;
     UCHIME_ref)
       mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.uchime(fasta=$b.fasta, reference=$CHIM_FASTA, processors=$P)" >/dev/null 2>&1
       cp "$b.ref.uchime.accnos" "$D/$sn.accnos" ;;
-    ChimeraSlayer_ref)
-      al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-      mothur_q "#set.logfile(name=$log);set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >/dev/null 2>&1
-      cp "$b.slayer.accnos" "$D/$sn.accnos" ;;
     CATCh)   # benchmark de novo CATCh: CATCh_denovo.pl _m d on this layer's UCHIME + ChimeraSlayer + Perseus output, WEKA denovo.model
       local C="$PIPE_DIR/third_party/CATCh" R="$D/run_cwd" dn="$CHIM_ROOT/Denovo_Tools_Run" f
       local xu="$dn/UCHIME/$CHIM_STUDY/$sn/${sn}_prechim.denovo.uchime.chimeras"
@@ -138,13 +140,10 @@ chim_run_tool() {
           perl CATCh.pl _f "$b.fasta" _m r _n "$b.names" _h "$D" _w "$R/silva_gold_ref.sqlite" _o ud _p "$P" \
             _r "$CHIM_ALIGNED" _u "$R/gold.fa" _l "$CHIM_ALIGNED" _i "$sn" ) >> "$log" 2>&1
       [[ -s "$D/$sn/Tools_Results/Uchime_Result" && -s "$D/$sn/Tools_Results/Decipher_Result" ]] || return 1
-      # ChimeraSlayer feature = mothur chimera.slayer (reference): reuse the ChimeraSlayer_ref run if present
-      sl="$CHIM_ROOT/Reference_Tools_Run/ChimeraSlayer_ref/$CHIM_STUDY/$sn/${sn}_prechim.slayer.chimeras"
-      if [[ ! -s "$sl" ]]; then
-        al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
-        mothur_q "#set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >> "$log" 2>&1
-        sl="$b.slayer.chimeras"
-      fi
+      # ChimeraSlayer feature = mothur chimera.slayer (reference), run here only (not a reported tool)
+      al=$(chim_align "$sn" "$fa") || return 1; cp "$al" "$b.align"
+      mothur_q "#set.dir(output=$D);chimera.slayer(fasta=$b.align, reference=$CHIM_ALIGNED, processors=$P)" >> "$log" 2>&1
+      sl="$b.slayer.chimeras"
       python3 "$PIPE_DIR/lib/chimera/catch_ref.py" "$b.names" "$D/$sn/Tools_Results/Uchime_Result" \
         "$D/$sn/Tools_Results/Decipher_Result" "$sl" "$C" "$b.CATCh_ref" >> "$log" 2>&1 || return 1
       rm -rf "$R"; cp "$b.CATCh_ref.accnos" "$D/$sn.accnos" ;;
@@ -177,6 +176,13 @@ chimera_study() {
     for dep in UCHIME ChimeraSlayer Perseus; do printf '%s\n' "${rest[@]}" | grep -qx "$dep" || rest+=("$dep"); done
     tools=("${rest[@]}" CATCh)
   fi
+  # ITS: no alignment database (ITS cannot be aligned across fungi) -> ChimeraSlayer and CATCh (de novo and reference) are not run (paper)
+  if [[ $(pget "$params" metrics_marker) == ITS ]]; then
+    local keep=() skip=()
+    for t in "${tools[@]}"; do case "$t" in ChimeraSlayer|CATCh|ChimeraSlayer_orig|CATCh_ref) skip+=("$t") ;; *) keep+=("$t") ;; esac; done
+    (( ${#skip[@]} )) && echo "  ITS: not run (no alignment database): ${skip[*]}"
+    tools=("${keep[@]}")
+  fi
   CHIM_STUDY="$s"; CHIM_SOUT="$sout"; CHIM_ROOT="$root"; CHIM_THREADS="$threads"
   CHIM_PLATFORM=$(pget "$params" platform)
   CHIM_ALIGNED=$(pget "$params" chimera_ref_aligned)
@@ -191,10 +197,15 @@ chimera_study() {
   printf 'tool\tapproach\tsample\tn_asv\tn_chimera\tstatus\tseconds\n' > "$summary"
   echo "-- chimera layer: ${#tools[@]} tool(s): ${tools[*]}"
   echo "     references: aligned=$CHIM_ALIGNED  unaligned=$CHIM_FASTA"
-  local n_fail=0
-  for sdir in "$sout"/*/; do
+  chim_sample() {   # all tools on one sample; summary rows -> $sout/chimera_calls/.<sample>.summary
+    local sdir="$1" sn fa ct n_asv tool D t0 st n_chim sm
     sn=$(basename "$sdir"); fa="$sdir/${sn}_prechim.fasta"; ct="$sdir/${sn}_prechim.count_table"
-    [[ -f "$fa" && -f "$ct" ]] || continue
+    [[ -f "$fa" && -f "$ct" ]] || return 0
+    # truth-only input when the truth-correction layer ran (every tool sees chimera + non-chimera ASVs only)
+    if [[ -s "$sout/Truth_Corrected/$sn/${sn}_truth.fasta" ]]; then
+      fa="$sout/Truth_Corrected/$sn/${sn}_truth.fasta"; ct="$sout/Truth_Corrected/$sn/${sn}_truth.count_table"; CHIM_TRUTH_ONLY=1
+    fi
+    sm="$sout/chimera_calls/.$sn.summary"; : > "$sm"
     n_asv=$(grep -c '^>' "$fa")
     for tool in "${tools[@]}"; do
       local appr=reference dirn=Reference_Tools_Run
@@ -202,8 +213,8 @@ chimera_study() {
       D="$root/$dirn/$tool/$s/$sn"; rm -rf "$D"; mkdir -p "$D"
       t0=$SECONDS
       if chim_run_tool "$tool" "$sn" "$fa" "$ct" "$D"; then st=OK; n_chim=$(grep -c . "$D/$sn.accnos")
-      else st=FAILED; n_chim=NA; n_fail=$((n_fail + 1)); echo "WARNING: [chimera $tool $sn] failed - see $D/$sn.$tool.log" >&2; fi
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$tool" "$appr" "$sn" "$n_asv" "$n_chim" "$st" "$((SECONDS - t0))" >> "$summary"
+      else st=FAILED; n_chim=NA; echo "WARNING: [chimera $tool $sn] failed - see $D/$sn.$tool.log" >&2; fi
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$tool" "$appr" "$sn" "$n_asv" "$n_chim" "$st" "$((SECONDS - t0))" >> "$sm"
     done
     # ASV x tool call matrix for this sample
     awk -F'\t' -v root="$root" -v s="$s" -v sn="$sn" -v tools="${tools[*]}" '
@@ -211,7 +222,7 @@ chimera_study() {
       /^>/ { ids[++m] = substr($1, 2) }
       END {
         for (i = 1; i <= n; i++) {
-          dirn = (T[i] ~ /^(DADA2|VSEARCH|UCHIME|UCHIME3|ChimeraSlayer|Perseus|Bellerophon|CATCh)$/) ? "Denovo_Tools_Run" : "Reference_Tools_Run"
+          dirn = (T[i] ~ /^(DADA2|VSEARCH|UCHIME|UCHIME3|ChimeraSlayer|Perseus|CATCh)$/) ? "Denovo_Tools_Run" : "Reference_Tools_Run"
           f = root "/" dirn "/" T[i] "/" s "/" sn "/" sn ".accnos"
           ok[i] = ((getline line < f) >= 0); close(f)
           if (ok[i]) while ((getline line < f) > 0) c[i, line] = 1
@@ -221,8 +232,18 @@ chimera_study() {
         for (k = 1; k <= m; k++) { printf "%s", ids[k]
           for (i = 1; i <= n; i++) printf "\t%s", (ok[i] ? ((i, ids[k]) in c ? 1 : 0) : "NA"); print "" }
       }' "$fa" > "$sout/chimera_calls/${sn}_calls.tsv"
-    echo "     $sn: $n_asv ASVs, $(awk -F'\t' -v sn="$sn" '$3==sn && $6=="OK"' "$summary" | wc -l)/${#tools[@]} tools OK"
+    echo "     $sn: $n_asv ASVs, $(awk -F'\t' '$6=="OK"' "$sm" | wc -l)/${#tools[@]} tools OK"
+  }
+  # wait on the sample jobs only: a bare `wait` also waits for the caller's log process substitution and never returns
+  local jobs="${CHIM_JOBS:-1}" pids=()
+  for sdir in "$sout"/*/; do
+    case "$(basename "$sdir")" in Truth|Truth_Corrected|chimera_calls|Metrics|Diversity|_work|demultiplexed) continue ;; esac
+    chim_sample "$sdir" & pids+=($!)
+    (( ${#pids[@]} >= jobs )) && { wait "${pids[@]}"; pids=(); }
   done
+  (( ${#pids[@]} )) && wait "${pids[@]}"
+  cat "$sout"/chimera_calls/.*.summary >> "$summary" 2>/dev/null; rm -f "$sout"/chimera_calls/.*.summary
+  local n_fail; n_fail=$(awk -F'\t' 'NR>1 && $6=="FAILED"' "$summary" | wc -l)
   echo "-- chimera layer: $n_fail failed tool run(s) -> $summary"
   [[ $n_fail -eq 0 ]]
 }

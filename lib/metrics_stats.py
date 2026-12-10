@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pandas as pd
 
-DENOVO = ["DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "Bellerophon", "CATCh"]
+DENOVO = ["DADA2", "VSEARCH", "UCHIME", "UCHIME3", "ChimeraSlayer", "Perseus", "CATCh"]
 
 
 def ztest(x1, n1, x2, n2):

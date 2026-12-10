@@ -11,7 +11,7 @@ sequencing, and runs the complete benchmark of the paper below in one command:
 
 1. **DADA2** preprocessing into amplicon sequence variants (ASVs), with optional demultiplexing and primer removal;
 2. **Truth:** mothur `seq.error` against the mock reference, which identifies the real chimeras;
-3. **19 chimera detection tools**, de novo and reference-based, run with the versions and settings of the benchmark;
+3. **17 chimera detection tool configurations**, de novo and reference-based, run with the versions and settings of the benchmark;
 4. **Metrics:** sensitivity, specificity, accuracy, precision and F1 of every tool, stratified by how hard each
    chimera is to detect (parent divergence, error rate, chimeric range), with z-tests and plots.
 
@@ -109,7 +109,7 @@ conda activate chimerabench
 # 2. DADA2 only
 ./chimerabench --input my_runs/ --config my_config.tsv --out results/ --threads 8
 
-# 3. full benchmark on a mock community: DADA2 + truth + 19 tools + metrics
+# 3. full benchmark on a mock community: DADA2 + truth + 17 tools + metrics
 ./chimerabench --input my_runs/ --config my_config.tsv --out results/ \
     --truth-ref mock_reference.fasta --chimera --threads 8
 ```
@@ -124,7 +124,7 @@ Two data sets of the paper ship with the repository, each with a config, a run s
 | Data set | Platform | Reads | Run | Expected results |
 |---|---|---|---|---|
 | Duckweed (ENA PRJNA1016047, 4 replicates) | PacBio Sequel, full-length 16S | in `data/duckweed/` (123 MB, MD5-checked) | `bash reproduce/run_duckweed.sh` (~1.5 h with 8-11 threads) | `reproduce/expected/duckweed/`: identical to the paper |
-| mockrobiota mock-4 + mock-5 (8 replicates) | Illumina MiSeq, 16S V4 | download: `bash data/mock4_mock5/download_mockrobiota.sh` (2.8 GB) | `bash reproduce/run_mock4_mock5.sh` (~8-12 h, mostly Bellerophon) | `reproduce/expected/mock4_mock5/` |
+| mockrobiota mock-4 + mock-5 (8 replicates) | Illumina MiSeq, 16S V4 | download: `bash data/mock4_mock5/download_mockrobiota.sh` (2.8 GB) | `bash reproduce/run_mock4_mock5.sh` (~1-2 h) | `reproduce/expected/mock4_mock5/` |
 
 Each run script ends by comparing your results, table by table, with the expected ones:
 
@@ -184,7 +184,7 @@ those of the cutadapt route. See `data/mock4_mock5/README.md`.
 | `--studies a,b` | Run only these studies of the config |
 | `--demultiplex yes\|no` | `yes`: the study folder holds one multiplexed Illumina run + a barcode sheet; the pipeline demultiplexes it first. `no` (default): reads are already split, one folder per sample |
 | `--truth-ref FILE` | Mock reference fasta: runs the truth layer |
-| `--chimera` | Runs all 19 chimera detection tools (`--chimera-tools LIST` for a subset: `denovo`, `reference` or names) |
+| `--chimera` | Runs all 17 chimera detection tool configurations (`--chimera-tools LIST` for a subset: `denovo`, `reference` or names) |
 | `--metrics auto\|yes\|no` | Metrics layer (default `auto`: on when truth and chimera layers both run) |
 | `--force` | Re-run studies that already have output (default: keep them) |
 | `--keep-work` | Keep intermediate fastq files |
@@ -218,7 +218,7 @@ data were generated. Set them per study in the config, or for all studies on the
 | Pooling | `pool` | `none` (per sample; fastest), `pseudo` (better detection of rare variants, recommended for PacBio), `true` (slowest). |
 | DADA2 chimera removal | `chimera_method`, `chimera_min_fold` | `consensus`; `chimera_min_fold` 1.5 for Illumina, 3.5 for PacBio (DADA2 recommendations). |
 | Mock reference (truth layer) | `truth_ref` | The 16S/18S sequences of every strain in **your** mock, covering the amplified region, with all rRNA copies of each genome. A reference that lacks a strain makes its reads look like errors or chimeras. |
-| Chimera references | `chimera_ref_aligned`, `chimera_ref_fasta` | SILVA gold (default) is for bacterial 16S. For 18S or other genes, give an aligned and an unaligned reference of that gene. |
+| Chimera references | `chimera_ref_aligned`, `chimera_ref_fasta` | SILVA gold (default) is for bacterial 16S (also the alignment template of de novo ChimeraSlayer). For 18S give SILVA 138.2 Eukaryota (aligned + unaligned). For ITS (`metrics_marker ITS`) give UNITE as `chimera_ref_fasta`; ChimeraSlayer and CATCh (de novo and reference) are not run for ITS, because ITS cannot be aligned across fungi. |
 | DECIPHER group size | `decipher_max_group_size` | `-1` (no limit) for 16S; the benchmark used `200` for 18S. |
 | Metrics | `metrics_marker`, `metrics_bin_rule`, `metrics_bins`, `metrics_min_bin_n` | `metrics_marker` = your marker; keep the bin defaults unless a challenge has very few chimeras. |
 | Sequencing technology | `technology` | Free text (e.g. `MiSeq`, `Sequel II`); with 2+ technologies in one run you get the z-tests across technologies. |
@@ -235,8 +235,7 @@ data were generated. Set them per study in the config, or for all studies on the
   reference.
 - **Re-running:** finished studies are skipped. Add `--force` to redo DADA2, or delete a layer's output to redo
   only that layer, e.g. `<study>/Metrics/` or `chimera_summary.tsv`.
-- **Speed:** `--threads N`; Bellerophon dominates the run time for large samples, so leave it out with
-  `--chimera-tools` if you do not need it.
+- **Speed:** `--threads N`; `--chimera-tools` runs a subset.
 - **Tools installed elsewhere:** `--usearch`, `--mothur`, `--microbiomeutil`.
 
 ## Known issues and notes
@@ -323,7 +322,7 @@ against the mock reference. An ASV with `numparents == 2` is a true chimera.
 
 ### 3. Chimera detection tools
 
-`--chimera` runs all 19 tools of the benchmark on each sample's pre-chimera ASVs:
+`--chimera` runs all 17 tool configurations of the benchmark on each sample's pre-chimera ASVs:
 
 | Approach | Tool | Command |
 |---|---|---|
@@ -331,12 +330,10 @@ against the mock reference. An ASV with `numparents == 2` is a true chimera.
 | | `VSEARCH` | mothur `chimera.vsearch(dereplicate=f)` |
 | | `UCHIME` | mothur `chimera.uchime(dereplicate=t)` (PacBio: `f`) |
 | | `UCHIME3` | usearch `-uchime3_denovo` |
-| | `ChimeraSlayer` | mothur `align.seqs` (SILVA gold) + `chimera.slayer(reference=self, numwanted=5)` |
+| | `ChimeraSlayer` | mothur `align.seqs` (SILVA gold) + `chimera.slayer(reference=self, numwanted=15)` (mothur default, as in the paper) |
 | | `Perseus` | mothur `chimera.perseus` |
-| | `Bellerophon` | mothur `align.seqs` + `chimera.bellerophon(filter=f)` |
 | | `CATCh` | original CATCh, de novo (UCHIME + ChimeraSlayer + Perseus features, WEKA `denovo.model`, cutoff 0.70) |
 | reference | `UCHIME_ref` | mothur `chimera.uchime(reference = SILVA gold)` |
-| | `ChimeraSlayer_ref` | mothur `chimera.slayer(reference = SILVA gold)` |
 | | `ChimeraSlayer_orig` | original Perl ChimeraSlayer (microbiomeutil r20110519) |
 | | `VSEARCH_ref` | `vsearch --uchime_ref` |
 | | `UCHIME2_<mode>` | usearch `-uchime2_ref -mode {balanced, high_confidence, specific, sensitive, denoised}` |
@@ -437,7 +434,7 @@ An empty cell or `NA` means the default; `#` lines are comments; unknown columns
 | Column | Platform | Default | Meaning |
 |---|---|---|---|
 | `study` | both | **required** | Study folder name |
-| `platform` | both | **required** | `illumina` or `pacbio` |
+| `platform` | both | **required** | `illumina`, `pacbio`, `iontorrent` (short-read route) or `nanopore` (OTU consensus route, long-read metrics) |
 | `primer_fwd`, `primer_rev` | both | **required** | Primers 5'→3' (IUPAC allowed) |
 | `demultiplex` | Illumina | `no` | `yes`: demultiplex the raw run with cutadapt first |
 | `barcode_file` | demux | — | Barcode sheet (`sample`+`barcode`, or QIIME `SampleID`+`BarcodeSequence`) |
@@ -492,7 +489,7 @@ The 39 tests cover:
 - end-to-end runs on small bundled data: a mock-4 Illumina subset, raw EMP files (demultiplexing), and synthetic
   PacBio reads that must give exactly 4 ASVs with known abundances;
 - the truth layer;
-- all 19 chimera tools, the metrics layer and the diversity layer (with unit tests of its classification and statistics);
+- all 17 chimera tool configurations, the metrics layer and the diversity layer (with unit tests of its classification and statistics);
 - input validation, e.g. invalid values and paths with spaces;
 - consistency checks of every output: fasta / count table IDs, read totals, combined files.
 
@@ -529,7 +526,7 @@ and the software archive:
 The DOI above is for version 1.0.2, the version cited in the paper. The DOI for all versions, which always resolves
 to the latest release, is [10.5281/zenodo.23653663](https://doi.org/10.5281/zenodo.23653663).
 
-Please also cite the tools you use: DADA2, mothur, VSEARCH, USEARCH/UCHIME, ChimeraSlayer, Perseus, Bellerophon,
+Please also cite the tools you use: DADA2, mothur, VSEARCH, USEARCH/UCHIME, ChimeraSlayer, Perseus,
 CATCh, DECIPHER, cutadapt and SILVA. Machine-readable citation: [`CITATION.cff`](CITATION.cff).
 
 ## License and third-party software

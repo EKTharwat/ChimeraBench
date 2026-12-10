@@ -3,9 +3,10 @@
 #
 #   Rscript R/dada2_run.R --study S --manifest M.tsv --params params_used.tsv --out DIR [--threads N]
 #
-# manifest : TSV  sample <TAB> r1 <TAB> r2 <TAB> n_raw   (r2 = NA for PacBio)
-#            Illumina r1/r2 are already primer-stripped; PacBio r1 is raw (removePrimers runs here
-#            unless remove_primers = no).
+# manifest : TSV  sample <TAB> r1 <TAB> r2 <TAB> n_raw   (r2 = NA for PacBio / Ion Torrent)
+#            Illumina r1/r2 are already primer-stripped; PacBio and Ion Torrent r1 are raw: primers are removed
+#            here unless remove_primers = no (PacBio: dada2::removePrimers; Ion Torrent: cutadapt linked primers,
+#            as the paper's 03b_primer_trim_iontorrent.sh).
 # params   : key<TAB>value from R/config.R get (every value resolved, "NA" = not set)
 # out      : <out>/<study>; per-sample folders + combined files are written here,
 #            intermediate fastq under <out>/_work.
@@ -85,8 +86,28 @@ if (PLATFORM == "illumina") {
   track[ks, "merged"]    <- vapply(mergers, function(m) sum(m$abundance), numeric(1))
   seqtab <- makeSequenceTable(mergers)
 } else {
-  ## ---- removePrimers (orient) ----------------------------------------------
-  if (P[["remove_primers"]] == "yes") {
+  ## ---- primer removal (single-end) -------------------------------------------
+  if (P[["remove_primers"]] == "yes" && PLATFORM == "iontorrent") {
+    # paper (03b_primer_trim_iontorrent.sh): cutadapt -e 0.15 -O 10 -m 50 --revcomp --discard-untrimmed,
+    # linked 'F;required...rc(R);required' -> only reads spanning the whole amplicon, all in F->R orientation
+    cutadapt <- Sys.which("cutadapt")
+    if (!nzchar(cutadapt)) stop("remove_primers = yes for iontorrent needs cutadapt on PATH", call. = FALSE)
+    nop <- file.path(work, "noprimers", paste0(samples, "_noprimers.fastq.gz"))
+    dir.create(file.path(work, "noprimers"), showWarnings = FALSE)
+    linked <- paste0(P[["primer_fwd"]], ";required...", dada2:::rc(P[["primer_rev"]]), ";required")
+    ca_args <- c("-j", THREADS, "-e", "0.15", "-O", "10", "-m", "50", if (lgl("orient")) "--revcomp",
+                 "--discard-untrimmed", "--report=minimal", "-g", linked)
+    cat("cutadapt ", system2(cutadapt, "--version", stdout = TRUE), ": ", paste(ca_args, collapse = " "), "\n", sep = "")
+    for (i in seq_along(samples)) {
+      rep <- system2(cutadapt, c(ca_args, "-o", nop[i], mt$r1[i]), stdout = TRUE,
+                     stderr = file.path(work, "noprimers", paste0(samples[i], "_cutadapt.log")))
+      if (!is.null(attr(rep, "status"))) stop("cutadapt failed on ", mt$r1[i], call. = FALSE)
+      rt <- read.delim(text = rep, check.names = FALSE)
+      track$primer_trimmed[i] <- rt$out_reads[1]
+      cat(sprintf("  %s: %d / %d reads with both primers (%.1f%%)\n", samples[i], rt$out_reads[1], rt$in_reads[1],
+                  100 * rt$out_reads[1] / max(1, rt$in_reads[1])))
+    }
+  } else if (P[["remove_primers"]] == "yes") {
     nop <- file.path(work, "noprimers", paste0(samples, "_noprimers.fastq.gz"))
     dir.create(file.path(work, "noprimers"), showWarnings = FALSE)
     cat("removePrimers: fwd=", P[["primer_fwd"]], " rev(rc)=", dada2:::rc(P[["primer_rev"]]),
@@ -102,7 +123,7 @@ if (PLATFORM == "illumina") {
     track$primer_trimmed <- track$input
   }
   ok <- file.exists(nop) & track$primer_trimmed > 0
-  if (!any(ok)) stop("All samples have 0 reads after removePrimers.", call. = FALSE)
+  if (!any(ok)) stop("All samples have 0 reads after primer removal.", call. = FALSE)
   ## ---- filter --------------------------------------------------------------
   ks <- samples[ok]
   filt <- file.path(work, "filtered", paste0(ks, "_filt.fastq.gz"))
@@ -116,7 +137,8 @@ if (PLATFORM == "illumina") {
   dropped <- setdiff(samples, ks); if (length(dropped)) cat("WARNING: dropped (0 reads):", dropped, "\n")
   ## ---- errors + denoise ----------------------------------------------------
   cat("learnErrors: errfun=", P[["error_model"]], " nbases=", P[["learn_nbases"]], " BAND_SIZE=", P[["band_size"]],
-      " | dada: pool=", P[["pool"]], " OMEGA_A=", P[["omega_a"]], "\n", sep = "")
+      " HOMOPOLYMER_GAP_PENALTY=", P[["homopolymer_gap"]], " | dada: pool=", P[["pool"]], " OMEGA_A=", P[["omega_a"]],
+      "\n", sep = "")
   err <- learn_errors(filt)
   derep <- as_list(derepFastq(filt), "derep"); names(derep) <- ks
   dd <- as_list(run_dada(derep, err), "dada")

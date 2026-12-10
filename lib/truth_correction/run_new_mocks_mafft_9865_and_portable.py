@@ -38,7 +38,7 @@ OLD_PORTABLE = PAPER / "CATCH_Notebooks_Portable_MAFFT_9865_20261127"
 NEW_PORTABLE = PAPER / "CATCH_Notebooks_Portable_MAFFT_9865_108Mocks_20261128"
 NEW_ZIP = PAPER / "CATCH_Notebooks_Portable_MAFFT_9865_108Mocks_20261128.zip"
 
-MOTHUR = "/home/bioinformatics/Engy/mothur/mothur"
+MOTHUR = os.environ.get("MOTHUR", "mothur")
 N_WORKERS = min(12, os.cpu_count() or 8)
 CONTAM_CUTOFF = 98.65
 MOCKREF_MAX_ID = 99.0
