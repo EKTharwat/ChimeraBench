@@ -157,6 +157,10 @@ if [[ $CHIM_REFS == 1 ]]; then
       "https://sourceforge.net/projects/microbiomeutil/files/microbiomeutil-r20110519.tgz/download"
     tar -xzf "$HERE/third_party/mbu.tgz" -C "$HERE/third_party" && rm -f "$HERE/third_party/mbu.tgz"
   fi
+  # CPS_to_CPC.pl: accept negative ECO coordinates (column-compressed NAST gives ECO:-1); the original regex skipped those
+  # parents and ChimeraPhyloChecker then returned NO for nearly every candidate. Idempotent.
+  CPC="$MBU/ChimeraSlayer/ChimeraPhyloChecker/CPS_to_CPC.pl"
+  [[ -f "$CPC" ]] && sed -i 's/ECO:\\d+-\\d+, RawLen/ECO:-?\\d+--?\\d+, RawLen/' "$CPC"
   chmod +x "$HERE/third_party/CATCh/mothur" "$HERE/third_party/CATCh/uchime" 2>/dev/null || true
 fi
 

@@ -2,7 +2,7 @@
 # Generic ORIGINAL ChimeraSlayer runner (microbiomeutil r20110519).
 # Consumes mothur_slayer's aligned .align queries, compresses each to the query-occupied
 # columns (keeps NAST <7682 cols so the parent-selector E.coli coord map does not overflow),
-# slices the gold reference to the same columns, runs ChimeraSlayer.pl, parses CPS -> accnos.
+# slices the gold reference to the same columns, runs ChimeraSlayer.pl, parses CPC (final verdict) -> accnos; CPS_to_CPC.pl patched for negative ECO coords.
 set -uo pipefail
 CS_DIR=""; GOLD=""; SLAYER_RUN=""; OUT=""
 while [[ $# -gt 0 ]]; do case "$1" in
@@ -54,7 +54,8 @@ PY
   cdbfasta gold_trim.NAST.fasta >/dev/null 2>&1
   perl "$CS" --query_NAST q.NAST --db_NAST "$W/gold_trim.NAST.fasta" \
        --db_FASTA "$W/gold_trim.fasta" --exec_dir "$W" > cs.log 2>&1
-  awk -F'\t' '$3=="YES"{print $2}' q.NAST.CPS 2>/dev/null > "$sample.chimeraslayer.accnos"
+  # final ChimeraSlayer verdict = CPC column 11 (YES); CPS YES is only the parent-selector candidate stage
+  awk -F'\t' '$11=="YES"{print $2}' q.NAST.CPS.CPC 2>/dev/null > "$sample.chimeraslayer.accnos"
   echo "$subdir: cols=$(cat cols.txt) chimeras=$(wc -l < "$sample.chimeraslayer.accnos" 2>/dev/null)"
 done 3< <(find "$SLAYER_RUN" -name '*.align' -print0)
 echo "ChimeraSlayer_orig DONE -> $OUT"
