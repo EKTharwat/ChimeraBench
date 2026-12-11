@@ -1,0 +1,10 @@
+group	replicates	max_asv	est_cpu_h_total	est_h_largest
+BGISEQ_MGISEQ	26.0	714.0	19.3	1.6
+Illumina_16S	243.0	3218.0	118.2	22.2
+Illumina_16S_MultiRegion	55.0	961.0	23.5	2.7
+Illumina_18S	31.0	303.0	2.3	0.4
+Illumina_ITS	33.0	132.0	0.5	0.1
+IonTorrent	91.0	342.0	4.4	0.4
+Nanopore	20.0	181.0	1.6	0.1
+PacBio	65.0	1146.0	33.9	3.7
+ALL	564.0	3218.0	203.8	22.2

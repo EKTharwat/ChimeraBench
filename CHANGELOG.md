@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1 (2026-12-11): Bellerophon small run, reviewer per-ASV tables
+
+- **Bellerophon small run:** `revision/bellerophon_small_run/` holds the truth-only Bellerophon run on the smallest study per
+  data category (77 replicates), its evaluation and the run-time measurements and estimates explaining why Bellerophon is
+  not in the revised benchmark (not used in any paper result).
+- **Reviewer per-ASV tables:** `revision/scripts/07_Reviewer_Tables/S96_per_asv_reviewer_tables.py` writes one table per
+  replicate (sequence, abundance, truth label and the rule behind it, MAFFT seq.error and Schloss/Quince values, divR,
+  chimeric range, 17 tool calls); `S97_fix_truth_layer_from_feature_tables.py` syncs the truth-label layer with the
+  evaluation truth (no same-species relabelling).
+
 ## 2.0.0 (2026-12-11): revised paper
 
 - **Final revision scripts:** `revision/scripts/` now holds the scripts behind the final paper package (Figures 1-3,

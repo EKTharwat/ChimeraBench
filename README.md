@@ -541,9 +541,9 @@ If you use ChimeraBench, please cite:
 and the software archive:
 
 > Tharwat EK, Zahran DY, ElHawary E, Monsieurs P, Mysara M. ChimeraBench: a reproducible pipeline for benchmarking
-> chimera detection on Illumina and PacBio amplicon data (v2.0.0). Zenodo. https://doi.org/10.5281/zenodo.23653663
+> chimera detection on Illumina and PacBio amplicon data (v2.0.1). Zenodo. https://doi.org/10.5281/zenodo.23653663
 
-Version 2.0.0 reproduces the revised paper. The DOI above is for all versions and always resolves to the latest release;
+Version 2.0.1 reproduces the revised paper. The DOI above is for all versions and always resolves to the latest release;
 the version-specific DOI of each release is listed on Zenodo (1.0.2: [10.5281/zenodo.23920404](https://doi.org/10.5281/zenodo.23920404)).
 
 Please also cite the tools you use: DADA2, mothur, VSEARCH, USEARCH/UCHIME, ChimeraSlayer, Perseus,
