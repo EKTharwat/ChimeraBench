@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased (2026-12-10): v2, revised paper
+## 2.0.0 (2026-12-11): revised paper
+
+- **Final revision scripts:** `revision/scripts/` now holds the scripts behind the final paper package (Figures 1-3,
+  Supplementary Figures 01-08, Tables 2-4, Additional files 01-09), grouped as `03_Computational_Cost`, `04_Evaluation`,
+  `05_Figures`, `06_Tables_Additional_Files`: 17 tool configurations (Bellerophon removed), sensitivity / specificity /
+  accuracy only, Arial in every PDF figure, Table 2 (47 studies, 564 replicates). `revision/relocate.sh` rewrites the
+  authors' paths; the reproducibility test (7/7) uses the final per-replicate metrics and cost-run timings.
+- **Revio cost replicate:** `29_computational_cost_revio_final.sh` and `29c_revio_fix_slayer_ref.sh` (mothur reference
+  `chimera.slayer` timed as the reference-based CATCh feature).
 
 - **Truth-only chimera layer:** with `--truth-correct`, every tool sees only the ASVs labelled chimera or non-chimera by
   the Schloss/Quince MAFFT 98.65 % truth correction. 17 tool configurations (Bellerophon and mothur's reference
@@ -22,12 +30,12 @@
   runs in its output folder (no logfiles or kmer files in the working directory); Ion Torrent and Nanopore platforms
   accepted by the metrics layer.
 
-## Unreleased (2026-12-09): editor revision
+## Editor revision (2026-12-09, included in 2.0.0)
 
 - `revision/`: scripts of the revised manuscript's analyses, tables, additional files and figures (S00-S76), the
   computational-cost run (`29_*`), a script index, and a reproducibility test (`revision/tests/run_reproducibility.sh`,
   also run in CI) that reproduces the Friedman / paired Wilcoxon tables and the computational-cost summary from bundled
-  test data. Data root configurable with `CB_REVISION_ROOT`.
+  test data. Paths: see `revision/relocate.sh` (2.0.0).
 - Friedman / paired Wilcoxon (S65, S66): metrics rounded to 10 decimals before testing, so equal tool values are exact ties
   (results no longer depend on floating-point noise or package versions; 3 of 2,470 replicate-level ITS comparisons cross
   q = 0.05). S77 adds read-weighted vs ASV-level metrics to Additional file 2 (ST2.7-ST2.9).

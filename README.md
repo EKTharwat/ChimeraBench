@@ -4,7 +4,7 @@
 
 [![Tests](https://github.com/EKTharwat/ChimeraBench/actions/workflows/tests.yml/badge.svg)](https://github.com/EKTharwat/ChimeraBench/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23920404.svg)](https://doi.org/10.5281/zenodo.23920404)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23653663.svg)](https://doi.org/10.5281/zenodo.23653663)
 
 ChimeraBench takes raw 16S/18S rRNA amplicon reads of a mock community, from Illumina paired-end or PacBio
 sequencing, and runs the complete benchmark of the paper below in one command:
@@ -48,8 +48,8 @@ flowchart LR
   A[Raw reads<br/>Illumina / PacBio] --> B[Demultiplex<br/>optional, cutadapt]
   B --> C[Primer check<br/>+ removal]
   C --> D[DADA2<br/>ASVs, mothur format]
-  D --> E[Truth<br/>mothur seq.error]
-  D --> F[Chimera layer<br/>8 de novo + 11 reference tools]
+  D --> E[Truth<br/>mothur seq.error + MAFFT 98.65 % correction]
+  D --> F[Chimera layer<br/>7 de novo + 10 reference tools]
   E --> G[Metrics<br/>Sens / Spec / Acc / Prec / F1<br/>challenge strata, z-tests, plots]
   F --> G
   E --> H[Diversity<br/>community left by each tool<br/>vs the truth]
@@ -541,10 +541,10 @@ If you use ChimeraBench, please cite:
 and the software archive:
 
 > Tharwat EK, Zahran DY, ElHawary E, Monsieurs P, Mysara M. ChimeraBench: a reproducible pipeline for benchmarking
-> chimera detection on Illumina and PacBio amplicon data (v1.0.2). Zenodo. https://doi.org/10.5281/zenodo.23920404
+> chimera detection on Illumina and PacBio amplicon data (v2.0.0). Zenodo. https://doi.org/10.5281/zenodo.23653663
 
-The DOI above is for version 1.0.2, the version cited in the paper. The DOI for all versions, which always resolves
-to the latest release, is [10.5281/zenodo.23653663](https://doi.org/10.5281/zenodo.23653663).
+Version 2.0.0 reproduces the revised paper. The DOI above is for all versions and always resolves to the latest release;
+the version-specific DOI of each release is listed on Zenodo (1.0.2: [10.5281/zenodo.23920404](https://doi.org/10.5281/zenodo.23920404)).
 
 Please also cite the tools you use: DADA2, mothur, VSEARCH, USEARCH/UCHIME, ChimeraSlayer, Perseus,
 CATCh, DECIPHER, cutadapt and SILVA. Machine-readable citation: [`CITATION.cff`](CITATION.cff).
